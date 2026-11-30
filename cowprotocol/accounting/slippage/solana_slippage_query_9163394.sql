@@ -42,6 +42,7 @@ slippage_per_solver as (
         sum(slippage_usd) as slippage_usd,
         sum(slippage_lamports) as slippage_lamports
     from slippage_per_transaction
+    where solver_address is not null
     group by 1
 )
 
