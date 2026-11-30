@@ -1,4 +1,5 @@
--- Main Solana Payouts Query. Currently only working for the prod settlement program
+-- Main Solana Payouts Query. Currently only working for the prod settlement program.
+-- Service fee and quote rewards are not applied yet.
 with
 
 auction_range as (
