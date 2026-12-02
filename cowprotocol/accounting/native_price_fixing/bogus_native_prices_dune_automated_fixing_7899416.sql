@@ -108,4 +108,4 @@ select
     cast(token as varchar) as token,
     cast(suggested_price as varchar) as price
 from price_corrections
-where existing_price * 1e18 > 1.1 * suggested_price
+where existing_price * 1e18 > 1.05 * suggested_price
