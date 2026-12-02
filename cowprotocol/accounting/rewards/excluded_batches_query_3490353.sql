@@ -474,3 +474,7 @@ where
 
     -- for the week of Nov 17-24, 2026
     or tx_hash = 0x99513d47106e421144f9fbd10546a52ea5458959da7f4b06d0b3e84fe6fa7f5d
+
+    -- for week of Nov 24 - Dec 1, 2026 on Arbitrum due to miscalculated fees
+    or tx_hash = 0x06d3e870f8bb9bf5e4f558dc2c30372d8d467ae38abcbd9cd4bbc5841812b651
+    or tx_hash = 0xa9bc991e3f913f90e35a101431a311535d061f06575c95a5bd1e5638018569ae
