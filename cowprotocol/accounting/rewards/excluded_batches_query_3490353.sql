@@ -480,3 +480,4 @@ where
     -- for week of Nov 24 - Dec 1, 2026 due to miscalculated fees
     or tx_hash = 0x06d3e870f8bb9bf5e4f558dc2c30372d8d467ae38abcbd9cd4bbc5841812b651
     or tx_hash = 0xa9bc991e3f913f90e35a101431a311535d061f06575c95a5bd1e5638018569ae
+    or tx_hash = 0xe212f8392445488650bef533c723ecc2270d49e2355cbc5f4135377ceb955865 -- manually introduced
