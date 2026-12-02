@@ -412,6 +412,8 @@ where
     or tx_hash = 0xf4a7b5fb243384ee2eefb373e6a13c9bf7f35fa9b219a44c9003e7635b2a4c39
     or tx_hash = 0xdb4bb7ba2cb3e32b662eacb16ea5ad9ff28b4589cfc46d44dc292f918847b9b4
     or tx_hash = 0xc41c85118015280abd3581c82f3011cf1ab68b31432115ac5a4d5069173a0d89
+    or tx_hash = 0x5f95fc01be59e9df8e91e7e3018e333b3ad6bf7194b0c5abed99ec6ef5c35b01
+    or tx_hash = 0x7289a0e0fc55eb902da4b2dbeff70140a0cb6fa3e41dcb884d0ee3863c82065c
 
 -- BNB
 union all
