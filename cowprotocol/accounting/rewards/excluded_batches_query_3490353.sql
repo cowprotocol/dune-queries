@@ -388,8 +388,13 @@ where
     -- for the week of April 7 - April 14, 2026
     or tx_hash = 0xDB22B4ED36F2ADBA7A9FA2AC5A3559FB4A8CDBEF18708B0BC5D580EB0526EA02
     or tx_hash = 0xD1A0812C33C926E502C154FB96747D830F4CD03AAB45DFBE7FBA38403558B199
-	
 
+    -- for week of Nov 24 - Dec 1, 2026 on Arbitrum due to miscalculated fees
+    or tx_hash = 0x34206c7d20d9d7dc7d04a6f9237e9ba35982cb0d502fc08bca309f74ae7c054a
+    or tx_hash = 0x5d7b20a11e4418ce3e3909e3b60271259fb983d7162c45fac913275b02c39fd7
+    or tx_hash = 0x95c63ee456e46fc51b90c32676965eb0f16db69db613914189a85e044f4f7eb0
+    or tx_hash = 0x8d18a09a576b5173768cecf4eee23d676c966dd3c202ae59c5b0f4494071c322
+	
 -- Arbitrum
 union all
 select distinct tx_hash
