@@ -389,7 +389,7 @@ where
     or tx_hash = 0xDB22B4ED36F2ADBA7A9FA2AC5A3559FB4A8CDBEF18708B0BC5D580EB0526EA02
     or tx_hash = 0xD1A0812C33C926E502C154FB96747D830F4CD03AAB45DFBE7FBA38403558B199
 
-    -- for week of Nov 24 - Dec 1, 2026 on Arbitrum due to miscalculated fees
+    -- for week of Nov 24 - Dec 1, 2026 due to miscalculated fees
     or tx_hash = 0x34206c7d20d9d7dc7d04a6f9237e9ba35982cb0d502fc08bca309f74ae7c054a
     or tx_hash = 0x5d7b20a11e4418ce3e3909e3b60271259fb983d7162c45fac913275b02c39fd7
     or tx_hash = 0x95c63ee456e46fc51b90c32676965eb0f16db69db613914189a85e044f4f7eb0
@@ -406,7 +406,7 @@ where
     or tx_hash = 0x356BE8891459EEFE877D95EAC44F565B1A0FCB1F695A047AA96B2470334F665D
     or tx_hash = 0x3EC879F27144EA329BC2C671243C831A68796B8221D775D8E0060FD6370B72F1
 
-    -- for week of Nov 24 - Dec 1, 2026 on Arbitrum due to miscalculated fees
+    -- for week of Nov 24 - Dec 1, 2026 due to miscalculated fees
     or tx_hash = 0x6752b98c22c00186ab017b6ae2ba0bb7c2b0e95e980aa47e7db9711785bc30ba
     or tx_hash = 0xa74414dbb93b21ead9f9989fadbcd66abca1923bac72453dd9e745af6ee809cd
     or tx_hash = 0xf4a7b5fb243384ee2eefb373e6a13c9bf7f35fa9b219a44c9003e7635b2a4c39
@@ -475,6 +475,6 @@ where
     -- for the week of Nov 17-24, 2026
     or tx_hash = 0x99513d47106e421144f9fbd10546a52ea5458959da7f4b06d0b3e84fe6fa7f5d
 
-    -- for week of Nov 24 - Dec 1, 2026 on Arbitrum due to miscalculated fees
+    -- for week of Nov 24 - Dec 1, 2026 due to miscalculated fees
     or tx_hash = 0x06d3e870f8bb9bf5e4f558dc2c30372d8d467ae38abcbd9cd4bbc5841812b651
     or tx_hash = 0xa9bc991e3f913f90e35a101431a311535d061f06575c95a5bd1e5638018569ae
