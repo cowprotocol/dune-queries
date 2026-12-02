@@ -401,6 +401,13 @@ where
     or tx_hash = 0x356BE8891459EEFE877D95EAC44F565B1A0FCB1F695A047AA96B2470334F665D
     or tx_hash = 0x3EC879F27144EA329BC2C671243C831A68796B8221D775D8E0060FD6370B72F1
 
+    -- for week of Nov 24 - Dec 1, 2026 on Arbitrum due to miscalculated fees
+    or tx_hash = 0x6752b98c22c00186ab017b6ae2ba0bb7c2b0e95e980aa47e7db9711785bc30ba
+    or tx_hash = 0xa74414dbb93b21ead9f9989fadbcd66abca1923bac72453dd9e745af6ee809cd
+    or tx_hash = 0xf4a7b5fb243384ee2eefb373e6a13c9bf7f35fa9b219a44c9003e7635b2a4c39
+    or tx_hash = 0xdb4bb7ba2cb3e32b662eacb16ea5ad9ff28b4589cfc46d44dc292f918847b9b4
+    or tx_hash = 0xc41c85118015280abd3581c82f3011cf1ab68b31432115ac5a4d5069173a0d89
+
 -- BNB
 union all
 select distinct tx_hash
