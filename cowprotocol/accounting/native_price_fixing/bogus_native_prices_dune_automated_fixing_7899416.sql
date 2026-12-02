@@ -93,10 +93,11 @@ price_corrections as (
             when order_type = 'SELL' then buy_token_address
             else sell_token_address
         end as token,
+        protocol_fee_native_price as existing_price,
         case
             when order_type = 'SELL' then cast(floor((buy_token_atom_usd_price/native_token_atom_usd_price) * pow(10, 18)) as decimal(38,0))
             when order_type = 'BUY' then cast(floor((sell_token_atom_usd_price/native_token_atom_usd_price) * pow(10, 18)) as decimal(38,0))
-        end as price
+        end as suggested_price
     from problematic_trades
 )
 
@@ -105,5 +106,6 @@ select
     environment,
     cast(auction_id as varchar) as auction_id,
     cast(token as varchar) as token,
-    cast(price as varchar) as price
+    cast(suggested_price as varchar) as price
 from price_corrections
+where existing_price * 1e18 / suggested_price > 1.1
