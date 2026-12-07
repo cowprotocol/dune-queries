@@ -9,7 +9,6 @@ with alert_thresholds as (
         ('avalanche_c', -5.0),
         ('polygon',     -1000.0),
         ('bnb',         -0.1),
-        ('linea',       -0.05),
         ('plasma',      -1000),
         ('ink',         -0.05)
     ) as t(blockchain, threshold)
@@ -71,14 +70,6 @@ relevant_data as (
         solver,
         sum(capped_payment)/1e18 as rewards_in_native_units
     from "query_5270914(blockchain='bnb', start_time = '{{start_time}}', end_time = '{{end_time}}')"
-    where environment = 'prod'
-    group by 1,2
-    union all
-    select
-        'linea' as blockchain,
-        solver,
-        sum(capped_payment)/1e18 as rewards_in_native_units
-    from "query_5270914(blockchain='linea', start_time = '{{start_time}}', end_time = '{{end_time}}')"
     where environment = 'prod'
     group by 1,2
     union all
