@@ -2,15 +2,15 @@
 with alert_thresholds as (
     select * from (
         values
-        ('ethereum',    -0.2),
-        ('gnosis',      -100.0),
-        ('arbitrum',    -0.1),
-        ('base',        -0.1),
-        ('avalanche_c', -5.0),
-        ('polygon',     -1000.0),
-        ('bnb',         -0.1),
-        ('plasma',      -1000),
-        ('ink',         -0.05)
+            ('ethereum',    -0.2),
+            ('gnosis',      -100.0),
+            ('arbitrum',    -0.1),
+            ('base',        -0.1),
+            ('avalanche_c', -5.0),
+            ('polygon',     -1000.0),
+            ('bnb',         -0.1),
+            ('plasma',      -1000),
+            ('ink',         -0.05)
     ) as t(blockchain, threshold)
 ),
 
