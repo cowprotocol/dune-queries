@@ -41,12 +41,6 @@ from "query_6228775(blockchain='bnb')"
 where percent_of_reverts > 40.0
 union all
 select
-    'linea' as blockchain,
-    *
-from "query_6228775(blockchain='linea')"
-where percent_of_reverts > 40.0
-union all
-select
     'plasma' as blockchain,
     *
 from "query_6228775(blockchain='plasma')"
