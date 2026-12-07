@@ -18,7 +18,7 @@ results_per_tx_with_batch_value as (
         a.slippage_usd,
         sum(t.usd_value) as batch_value
     from results_per_tx as a inner join dune.cowprotocol.fct_solana_trades as t
-    on a.tx_id = t.tx_id
+        on a.tx_id = t.tx_id
     group by 1,2,3,4
 ),
 
