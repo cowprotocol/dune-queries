@@ -443,7 +443,7 @@ where
     or tx_hash = 0x99C27F5D0F55E2B4EEAAA508D6441CC51B56E79009165D50B934B09E4D87B876
 
     -- for the week of December 1 - December 8, 2026
-    -- WOJA 0x38ff093aff3249ea5022b96b716d37c433e4354c: wrong Dune price
+    -- WOJA 0x38ff093aff3249ea5022b96b716d37c433e4354c: wrong Dune price, irrelevant amounts
     or tx_hash = 0xab59a6e871d601a01c1a1a97db21db97c5c32c8a6523acc34765d9208cd1bd9d
 
 -- GNOSIS
