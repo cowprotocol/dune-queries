@@ -172,6 +172,7 @@ prices as (
             when '{{blockchain}}' = 'ethereum' and token_address = 0x3472a5a71965499acd81997a54bba8d852c6e53d and hour >= timestamp '2026-11-17 00:00' and hour <= timestamp '2026-11-24 00:00' then 0.22
             when '{{blockchain}}' = 'ethereum' and token_address = 0x3472a5a71965499acd81997a54bba8d852c6e53d and hour >= timestamp '2026-11-24 00:00' and hour < timestamp '2026-12-01 00:00' then 0.23
             when '{{blockchain}}' = 'bnb' and token_address = 0xc27a719105a987b4c34116223cae8bd8f4b5def4 and hour >= timestamp '2026-11-17 00:00' and hour <= timestamp '2026-11-24 00:00' then 0.0
+            when '{{blockchain}}' = 'ethereum' and token_address = 0x35d8949372d46b7a3d5a56006ae77b215fc69bc0 and hour = timestamp '2026-12-05 02:00' then 0.978
             else price_unit
         end as price_unit,
         case
@@ -199,6 +200,7 @@ prices as (
             when '{{blockchain}}' = 'ethereum' and token_address = 0x3472a5a71965499acd81997a54bba8d852c6e53d and hour >= timestamp '2026-11-17 00:00' and hour <= timestamp '2026-11-24 00:00' then 0.22 / pow(10, 18)  -- noqa:CP02
             when '{{blockchain}}' = 'ethereum' and token_address = 0x3472a5a71965499acd81997a54bba8d852c6e53d and hour >= timestamp '2026-11-24 00:00' and hour < timestamp '2026-12-01 00:00' then 0.23 / pow(10, 18)  -- noqa:CP02
             when '{{blockchain}}' = 'bnb' and token_address = 0xc27a719105a987b4c34116223cae8bd8f4b5def4 and hour >= timestamp '2026-11-17 00:00' and hour <= timestamp '2026-11-24 00:00' then 0.0
+            when '{{blockchain}}' = 'ethereum' and token_address = 0x35d8949372d46b7a3d5a56006ae77b215fc69bc0 and hour = timestamp '2026-12-05 02:00' then 0.978 / pow(10, 18)
             else price_atom
         end as price_atom
     from prices_pre
