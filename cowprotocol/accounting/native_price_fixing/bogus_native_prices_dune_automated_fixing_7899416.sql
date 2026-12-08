@@ -9,6 +9,9 @@
 --   protocol_fee_usd_threshold: minimum usd value threshold for protocol fee collected, below which a trade is not flagged
 --   protocol_fee_relative_threshold: minimum relative fraction (protocol_fee_collected_value_usd / trade_value_usd) below which a trade is not flagged
 
+-- If the suggested (hourly Dune) price is wrong, the trade is still flagged after applying it.
+-- In that case, we use the price implied by the trade instead (trade usd value / token amount traded), as long as that price clears the flag.
+
 -- The output has the following columns:
 --    blockchain: varchar
 --    environment: varchar
@@ -40,6 +43,9 @@ all_trades as (
         t.buy_token_address,
         t.usd_value,
         rd.protocol_fee_native_price,
+        rd.protocol_fee,
+        cast(t.atoms_sold as double) as atoms_sold,
+        cast(t.atoms_bought as double) as atoms_bought,
         rd.protocol_fee * rd.protocol_fee_native_price / pow(10,18) as protocol_fee_collected_native_units
     from cow_protocol_{{blockchain}}.trades as t inner join "query_4364122(blockchain='{{blockchain}}')" as rd
         on t.order_uid = rd.order_uid and t.tx_hash = rd.tx_hash
@@ -79,6 +85,46 @@ problematic_trades as (
 
 ),
 
+-- for buy orders we use the native price of the sell token
+-- for sell orders we use the native price of the buy token
+candidate_prices as (
+    select
+        *,
+        case
+            when order_type = 'SELL' then buy_token_address
+            else sell_token_address
+        end as token,
+        case
+            when order_type = 'SELL' then buy_token_atom_usd_price
+            else sell_token_atom_usd_price
+        end as dune_atom_usd_price,
+        case
+            when order_type = 'SELL' then usd_value / atoms_bought
+            else usd_value / atoms_sold
+        end as trade_atom_usd_price
+    from problematic_trades
+),
+
+-- Use the price implied by the trade instead of the Dune price if the protocol fee is still
+-- flagged by problematic_trades at the Dune price, but not at the implied price.
+checked_prices as (
+    select
+        *,
+        case
+            when
+                protocol_fee * dune_atom_usd_price / usd_value > {{protocol_fee_relative_threshold}}
+                and protocol_fee * dune_atom_usd_price > {{protocol_fee_usd_threshold}}
+                and not (
+                    protocol_fee * trade_atom_usd_price / usd_value > {{protocol_fee_relative_threshold}}
+                    and protocol_fee * trade_atom_usd_price > {{protocol_fee_usd_threshold}}
+                )
+                then trade_atom_usd_price
+            else dune_atom_usd_price
+        end as suggested_atom_usd_price
+    from candidate_prices
+),
+
+-- one row per auction and token, also if several trades of the auction are flagged for the token
 price_corrections as (
     select
         case
@@ -89,16 +135,11 @@ price_corrections as (
         end as blockchain,
         environment,
         cast(auction_id as bigint) as auction_id,
-        case
-            when order_type = 'SELL' then buy_token_address
-            else sell_token_address
-        end as token,
-        protocol_fee_native_price as existing_price,
-        case
-            when order_type = 'SELL' then cast(floor((buy_token_atom_usd_price/native_token_atom_usd_price) * pow(10, 18)) as decimal(38,0))
-            when order_type = 'BUY' then cast(floor((sell_token_atom_usd_price/native_token_atom_usd_price) * pow(10, 18)) as decimal(38,0))
-        end as suggested_price
-    from problematic_trades
+        token,
+        max(protocol_fee_native_price) as existing_price,
+        cast(floor(avg(suggested_atom_usd_price / native_token_atom_usd_price) * pow(10, 18)) as decimal(38, 0)) as suggested_price
+    from checked_prices
+    group by 1, 2, 3, 4
 )
 
 select
