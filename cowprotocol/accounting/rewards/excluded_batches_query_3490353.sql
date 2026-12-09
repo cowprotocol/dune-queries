@@ -365,6 +365,13 @@ where
     or tx_hash = 0xb2b4034d98ef59b3c4b8bf7d7eb7eb837dea5061f4cb320d254f0a073352bedb
     or tx_hash = 0x0f5945131bbc23fe481b379d74c1fae0fd512c60b772ffb9ebb56e03bd07fd0d
 
+    -- for the week of December 1 - December 8, 2026
+    -- LMEOW 0x1ae7e1d0ce06364ced9ad58225a1705b3e5db92b: no Dune price
+    or tx_hash = 0xd0765c331fa97365a8b2028b2bb41100edfb1806cc7ed23608b264eb7f6d373c
+    -- LOOM 0x42476f744292107e34519f9c357927074ea3f75d: wrong Dune price
+    or tx_hash = 0x784cf3f6df87fb6e49bcc11c981910d080a216b08242710a78d2755f2996eeac
+    or tx_hash = 0x314ea467783097eacd6d56b8d170eb31bc526c84bf873109e8883a62d83667a3
+
 
 -- Base
 union all
