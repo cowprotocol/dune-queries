@@ -445,6 +445,8 @@ where
     -- for the week of December 1 - December 8, 2026
     -- WOJA 0x38ff093aff3249ea5022b96b716d37c433e4354c: wrong Dune price, irrelevant amounts
     or tx_hash = 0xab59a6e871d601a01c1a1a97db21db97c5c32c8a6523acc34765d9208cd1bd9d
+    -- fee withdrawal settlement: unsold buffer tokens counted as solver slippage
+    or tx_hash = 0x325668c05ccbcb0260e5480453fb7d48398001c8bcf9a7e22bf258775a16ceac
 
 -- GNOSIS
 union all
