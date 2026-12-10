@@ -22,13 +22,10 @@
 
 with
 -- Start of the new price logic (averaging over plus/minus 30 minutes instead of over the hour).
--- Ethereum switches on 2026-12-01, all other chains on 2026-12-08.
+-- The switch is applied from 2026-12-08 00:00 UTC and on.
 new_logic_start as (
     select
-        case '{{blockchain}}'
-            when 'ethereum' then timestamp '2026-12-01 00:00'
-            else timestamp '2026-12-08 00:00'
-        end as start_time
+        timestamp '2026-12-08 00:00' as start_time
 ),
 
 -- Fetch a list of token addresses and times we need prices for. We use hourly prices only.
