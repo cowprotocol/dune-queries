@@ -24,7 +24,7 @@ results_per_tx_with_batch_value as (
 
 solvers as (
     select
-        address,
+        address_text as solver,
         environment,
         name,
         whitelisted as active
@@ -38,7 +38,7 @@ select  --noqa: ST06
     concat(
         '<a href="https://app.blocksec.com/phalcon/explorer/tx/solana/',
         tx_id,
-        '" target="_blank">0x',
+        '" target="_blank">',
         tx_id,
         '</a>'
     ) as tx_id,
@@ -46,7 +46,7 @@ select  --noqa: ST06
     batch_value,
     100 * slippage_usd / batch_value as relative_slippage
 from results_per_tx_with_batch_value as rpt
-inner join solvers as s on to_base58(s.address) = rpt.solver_address
+inner join solvers as s on rpt.solver_address = s.solver
 where (
     abs(slippage_usd) > {{min_absolute_slippage_tolerance}}
     and
