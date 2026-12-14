@@ -192,7 +192,8 @@ service_fee_flag as (
         solver,
         service_fee,
         case
-            when service_fee then 0.85
+            when service_fee and cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then 0.85
+            when service_fee and cast('{{start_time}}' as timestamp) >= cast('2026-12-08 00:00:00' as timestamp) then 0.9
             else 1
         end as service_fee_factor
     from "query_4298142(blockchain='{{blockchain}}', start_time='{{start_time}}', end_time='{{end_time}}')"
