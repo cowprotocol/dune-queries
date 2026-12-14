@@ -258,6 +258,32 @@ with all_data as (
         cast(sum_quote_reward_cow as decimal(38, 0)) as sum_quote_reward_cow,
         cast(number_of_quotes as bigint) as number_of_quotes
     from dune.cowprotocol.dataset_staging_data_per_solver_and_accounting_period_ink
+    union all
+    select 
+        blockchain,
+        env as environment,
+        solver,
+        accounting_period,
+        cast(accounting_period_start_time as timestamp) as accounting_period_start_time,
+        cast(accounting_period_end_time as timestamp) as accounting_period_end_time,
+        cast(consistency_reward_native as decimal(38, 0)) as consistency_reward_native,
+        cast(consistency_reward_cow as decimal(38, 0)) as consistency_reward_cow,
+        cast(sum_quote_reward_cow as decimal(38, 0)) as sum_quote_reward_cow,
+        cast(number_of_quotes as bigint) as number_of_quotes
+    from dune.cowprotocol.dataset_prod_data_per_solver_and_accounting_period_robinhood
+    union all
+    select 
+        blockchain,
+        env as environment,
+        solver,
+        accounting_period,
+        cast(accounting_period_start_time as timestamp) as accounting_period_start_time,
+        cast(accounting_period_end_time as timestamp) as accounting_period_end_time,
+        cast(consistency_reward_native as decimal(38, 0)) as consistency_reward_native,
+        cast(consistency_reward_cow as decimal(38, 0)) as consistency_reward_cow,
+        cast(sum_quote_reward_cow as decimal(38, 0)) as sum_quote_reward_cow,
+        cast(number_of_quotes as bigint) as number_of_quotes
+    from dune.cowprotocol.dataset_staging_data_per_solver_and_accounting_period_robinhood
 )
 
 select * from all_data
