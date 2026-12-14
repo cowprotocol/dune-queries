@@ -139,17 +139,37 @@ active_cow_dao_solvers_service_fee as (
 
 reduced_bonds as (
     select * from "query_4065709"
+),
+
+pre_cip_94 as (
+    select
+        coalesce(e.solver_name, concat(environment, '-', d.solver_name)) as solver_name,
+        coalesce(e.solver_address, d.solver_address) as solver,
+        coalesce(e.pool_name, d.pool_name) as pool_name,
+        '{{start_time}}' as start_time,
+        '{{end_time}}' as end_time,
+        case
+            when e.creation_date > date_add('month', -3, cast('{{start_time}}' as timestamp)) then false
+            when e.creation_date <= date_add('month', -3, cast('{{start_time}}' as timestamp)) then true
+            else d.service_fee_flag
+        end as service_fee
+    from active_cow_dao_solvers_service_fee as d left outer join reduced_bonds as e on d.solver_address = e.solver_address
+),
+
+post_cip_94 as (
+    select
+        concat(environment, '-', solver_name) as solver_name,
+        solver_address as solver,
+        pool_name,
+        '{{start_time}}' as start_time,
+        '{{end_time}}' as end_time,
+        true as service_fee
+    from active_cow_dao_solver_names
 )
 
-select
-    coalesce(e.solver_name, concat(environment, '-', d.solver_name)) as solver_name,
-    coalesce(e.solver_address, d.solver_address) as solver,
-    coalesce(e.pool_name, d.pool_name) as pool_name,
-    '{{start_time}}' as start_time,
-    '{{end_time}}' as end_time,
-    case
-        when e.creation_date > date_add('month', -3, cast('{{start_time}}' as timestamp)) then false
-        when e.creation_date <= date_add('month', -3, cast('{{start_time}}' as timestamp)) then true
-        else d.service_fee_flag
-    end as service_fee
-from active_cow_dao_solvers_service_fee as d left outer join reduced_bonds as e on d.solver_address = e.solver_address
+select * from pre_cip_94
+where cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp)
+union all
+select * from post_cip_94
+where cast('{{start_time}}' as timestamp) >= cast('2026-12-08 00:00:00' as timestamp)
+
