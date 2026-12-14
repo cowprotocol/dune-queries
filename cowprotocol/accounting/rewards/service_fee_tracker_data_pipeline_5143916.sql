@@ -163,7 +163,7 @@ post_cip_94 as (
         pool_name,
         '{{start_time}}' as start_time,
         '{{end_time}}' as end_time,
-        true service_fee
+        true as service_fee
     from active_cow_dao_solver_names
 )
 
