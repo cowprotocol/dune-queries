@@ -378,9 +378,12 @@ where
     or tx_hash = 0x4ff5a0184ebb29a813c18b470e475cf48b3321e76a35286e71cca4af7ae410ac
     or tx_hash = 0x6d743ba43a7b3ae0c143d5e5c275797d6f036d00d5fc267cb31eb98f29870011
     or tx_hash = 0xf5dc927ba518bae7fba138269929742ab8ffb20901ca2d62dc93ac9993d25b16
+    or tx_hash = 0x1726c5e179f7e7da68efccb602edfb49362c227bcace8de07af0a2009f6ca381
     -- RYU 0xca530408c3e552b020a2300debc7bd18820fb42f: wrong Dune price, irrelevant amounts
     or tx_hash = 0xac8a964ed299e8d89e4b8c90484db9ef5ebe82612e775e82b746160fbc816db9
     or tx_hash = 0x1e8113532a28ee763a48dbca403fddf6585d2ed5f5e9cc545b67453a458ecb5c
+    -- XEN token
+    or tx_hash = 0xc08ab4c58f5329b475624e1868bb2827f39ab5810f61be5b92ab4bafbcde40fe
 
 
 -- Base

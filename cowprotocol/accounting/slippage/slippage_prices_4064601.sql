@@ -243,9 +243,8 @@ prices as (
             when '{{blockchain}}' = 'bnb' and token_address = 0xc27a719105a987b4c34116223cae8bd8f4b5def4 and hour >= timestamp '2026-11-17 00:00' and hour <= timestamp '2026-11-24 00:00' then 0.0
             when '{{blockchain}}' = 'ethereum' and token_address = 0x35d8949372d46b7a3d5a56006ae77b215fc69bc0 and hour = timestamp '2026-12-05 02:00' then 0.978
             when '{{blockchain}}' = 'ethereum' and token_address = 0xea60cd69f2b9fd6eb067bddbbf86a5bdeffbbc55 and hour = timestamp '2026-12-04 23:00' then 0.00134
-            when '{{blockchain}}' = 'ethereum' and token_address = 0xf12cbb0b9a0bcc6fc6782775f513bee049516ac9 and hour = timestamp '2026-12-08 19:00' then 0.0013011
-            when '{{blockchain}}' = 'ethereum' and token_address = 0xf12cbb0b9a0bcc6fc6782775f513bee049516ac9 and hour = timestamp '2026-12-08 23:00' then 0.0012974
-            else price_unit
+            when '{{blockchain}}' = 'ethereum' and token_address = 0xf12cbb0b9a0bcc6fc6782775f513bee049516ac9 and hour >= timestamp '2026-12-08 00:00' and hour <= timestamp '2026-12-15 00:00'then 0.0013 -- noqa:CP02
+            when '{{blockchain}}' = 'ethereum' and token_address = 0x42476f744292107e34519f9c357927074ea3f75d and hour >= timestamp '2026-12-08 00:00' and hour <= timestamp '2026-12-15 00:00'then 0.0 -- noqa:CP02            else price_unit
         end as price_unit,
         case
             when '{{blockchain}}' = 'base' and token_address = 0x22af33fe49fd1fa80c7149773dde5890d3c76f3b and hour >= timestamp '2025-03-04 00:00' and hour <= timestamp '2025-03-11 00:00' then 0.00029585 / pow(10, 18)
@@ -274,8 +273,8 @@ prices as (
             when '{{blockchain}}' = 'bnb' and token_address = 0xc27a719105a987b4c34116223cae8bd8f4b5def4 and hour >= timestamp '2026-11-17 00:00' and hour <= timestamp '2026-11-24 00:00' then 0.0
             when '{{blockchain}}' = 'ethereum' and token_address = 0x35d8949372d46b7a3d5a56006ae77b215fc69bc0 and hour = timestamp '2026-12-05 02:00' then 0.978 / pow(10, 18)
             when '{{blockchain}}' = 'ethereum' and token_address = 0xea60cd69f2b9fd6eb067bddbbf86a5bdeffbbc55 and hour = timestamp '2026-12-04 23:00' then 0.00134 / pow(10, 18)
-            when '{{blockchain}}' = 'ethereum' and token_address = 0xf12cbb0b9a0bcc6fc6782775f513bee049516ac9 and hour = timestamp '2026-12-08 19:00' then 0.0013011 / pow(10, 6)
-            when '{{blockchain}}' = 'ethereum' and token_address = 0xf12cbb0b9a0bcc6fc6782775f513bee049516ac9 and hour = timestamp '2026-12-08 23:00' then 0.0012974 / pow(10, 6)
+            when '{{blockchain}}' = 'ethereum' and token_address = 0xf12cbb0b9a0bcc6fc6782775f513bee049516ac9 and hour >= timestamp '2026-12-08 00:00' and hour <= timestamp '2026-12-15 00:00'then 0.0013 / pow(10, 6) -- noqa:CP02
+            when '{{blockchain}}' = 'ethereum' and token_address = 0x42476f744292107e34519f9c357927074ea3f75d and hour >= timestamp '2026-12-08 00:00' and hour <= timestamp '2026-12-15 00:00'then 0.0
             else price_atom
         end as price_atom
     from prices_pre
