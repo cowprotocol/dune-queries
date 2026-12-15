@@ -37,7 +37,7 @@ with raw_token_imbalances as (
         token_address,
         amount,
         'raw_imbalance' as slippage_type,
-        date_trunc('hour', block_time) as hour --noqa: RF04
+        date_trunc('minute', block_time) as minute --noqa: RF04
     from "query_4021644(blockchain='{{blockchain}}',start_time='{{start_time}}',end_time='{{end_time}}')"
 ),
 
@@ -48,7 +48,7 @@ fees as (
         token_address,
         -amount as amount,
         fee_type as slippage_type,
-        date_trunc('hour', block_time) as hour --noqa: RF04
+        date_trunc('minute', block_time) as minute --noqa: RF04
     from "query_4058574(blockchain='{{blockchain}}',start_time='{{start_time}}',end_time='{{end_time}}')"
 ),
 
@@ -67,7 +67,7 @@ settlement_contract_sells as (
         end as token_address,
         atoms_sold as amount,
         'settlement_contract_sell' as slippage_type,
-        date_trunc('hour', block_time) as hour --noqa: RF04
+        date_trunc('minute', block_time) as minute --noqa: RF04
     from cow_protocol_{{blockchain}}.trades
     where
         block_time >= timestamp '{{start_time}}' and block_time < timestamp '{{end_time}}'
@@ -106,10 +106,10 @@ raw_slippage_breakdown as (
     left join prices as p
         on
         i.token_address = p.token_address
-        and i.hour = p.hour
+        and i.minute = p.minute
     left join prices as np
         on
-        i.hour = np.hour
+        i.minute = np.minute
         and np.token_address = 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 ),
 

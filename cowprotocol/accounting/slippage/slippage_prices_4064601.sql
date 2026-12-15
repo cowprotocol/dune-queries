@@ -1,6 +1,11 @@
 -- This query computes prices for use in slippage on CoW Protocol
 --
--- It gives hourly prices for all tokens transferred to or from the protocol.
+-- It gives per-minute prices for all tokens transferred to or from the protocol. How a price from
+-- the Dune price feed is computed depends on the time (see new_logic_start):
+-- - before new_logic_start (old logic): the average of the price feed over the hour containing the
+--   minute, i.e. all minutes of an hour have the same price
+-- - from new_logic_start on (new logic): the average of the price feed over the window
+--   [minute - 30 minutes, minute + 30 minutes] centered at that minute
 --
 -- Parameters:
 --  {{start_time}} - the timestamp for which the analysis should start (inclusively)
@@ -8,21 +13,40 @@
 --  {{blockchain}} - network to run the analysis on
 --
 -- The columns of the result are
--- - hour: hour for which a price is valid
+-- - minute: minute for which a price is valid (for the new logic, the center of the averaging window)
 -- - token_address: address of token with a price. contract address for erc20 tokens,
 --   0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee for native token
 -- - decimals: decimals of the token, can be null
 -- - price_unit: USD price of one unit (i.e. pow(10, decimals) atoms) of a token
 -- - price_atom: USD price of one atom (i.e. 1. / pow(10, decimals) units) of a token
 
+with
+-- Start of the new price logic (averaging over plus/minus 30 minutes instead of over the hour).
+-- The switch is applied from 2026-12-08 00:00 UTC and on.
+new_logic_start as (
+    select
+        timestamp '2026-12-08 00:00' as start_time
+),
+
 -- Fetch a list of token addresses and times we need prices for. We use hourly prices only.
-with token_times as (
+token_hours as (
     select
         token_address,
         date_trunc('hour', block_time) as hour --noqa: RF04
     from "query_4021257(blockchain='{{blockchain}}',start_time='{{start_time}}',end_time='{{end_time}}')"
     where token_address != 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
     group by 1, 2
+),
+
+-- Same as token_hours, but per minute. Prices are returned for these minutes.
+token_minutes as (
+    select
+        token_address,
+        date_trunc('minute', block_time) as minute, --noqa: RF04
+        date_trunc('hour', block_time) as hour --noqa: RF04
+    from "query_4021257(blockchain='{{blockchain}}',start_time='{{start_time}}',end_time='{{end_time}}')"
+    where token_address != 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+    group by 1, 2, 3
 ),
 
 aave_tokens_mapping as (
@@ -45,30 +69,64 @@ aave_tokens_mapping as (
     from aave_v3_ethereum.etherfipoolconfiguratorinstance_evt_reserveinitialized
 ),
 
-token_times_enriched as (
+token_hours_enriched as (
     -- All tokens are associated with a proxy address which is used for finding a price feed instead of the original contract address
     select
         tt.token_address,
         coalesce(atm.underlying_address, tt.token_address) as proxy_address,
         tt.hour
-    from token_times as tt left join aave_tokens_mapping as atm
+    from token_hours as tt left join aave_tokens_mapping as atm
         on tt.token_address = atm.atoken_address and atm.blockchain = '{{blockchain}}'
 ),
 
+-- Same as token_hours_enriched, but per minute.
+token_minutes_enriched as (
+    select
+        tm.token_address,
+        coalesce(atm.underlying_address, tm.token_address) as proxy_address,
+        tm.minute
+    from token_minutes as tm left join aave_tokens_mapping as atm
+        on tm.token_address = atm.atoken_address and atm.blockchain = '{{blockchain}}'
+),
+
 -- Precise prices are prices from the Dune price feed.
-precise_prices as (
+-- Old logic for precise prices: the average of the Dune price feed over the hour.
+precise_prices_old as (
     select
         tte.hour,
         tte.token_address,
         p.decimals,
         avg(p.price) as price_unit,
         avg(p.price) / pow(10, p.decimals) as price_atom
-    from token_times_enriched as tte inner join prices.usd as p
+    from token_hours_enriched as tte inner join prices.usd as p
         on
         tte.hour = date_trunc('hour', p.minute)
         and p.contract_address = tte.proxy_address
         and p.blockchain = '{{blockchain}}'
         and p.minute >= cast('{{start_time}}' as timestamp) and p.minute < cast('{{end_time}}' as timestamp)
+    group by 1, 2, 3
+),
+
+-- New logic for precise prices: the average of the Dune price feed over the window
+-- [minute - 30 minutes, minute + 30 minutes]. Only computed from new_logic_start on.
+-- The price feed is read up to 30 minutes outside of the accounting period so that windows at the
+-- edges of the period are not cut off.
+precise_prices_new as (
+    select
+        tm.minute,
+        tm.token_address,
+        p.decimals,
+        avg(p.price) as price_unit,
+        avg(p.price) / pow(10, p.decimals) as price_atom
+    from token_minutes_enriched as tm inner join prices.usd as p
+        on
+        p.contract_address = tm.proxy_address
+        and p.blockchain = '{{blockchain}}'
+        and p.minute >= tm.minute - interval '30' minute
+        and p.minute <= tm.minute + interval '30' minute
+        and p.minute >= cast('{{start_time}}' as timestamp) - interval '30' minute
+        and p.minute <= cast('{{end_time}}' as timestamp) + interval '30' minute
+    where tm.minute >= (select start_time from new_logic_start)
     group by 1, 2, 3
 ),
 
@@ -115,27 +173,38 @@ intrinsic_prices as (
 
 -- The final price is the Dune price if it exists and the intrinsic price otherwise. If both prices
 -- are not available, the price is null.
+-- The Dune price is the hourly one (old logic) before new_logic_start and the windowed one (new
+-- logic) after, so at most one of precise_old and precise_new is joined for each row.
 prices_pre as (
     select
+        tt.minute,
         tt.hour,
         tt.token_address,
         coalesce(
-            precise.decimals,
+            precise_old.decimals,
+            precise_new.decimals,
             intrinsic.decimals
         ) as decimals,
         coalesce(
-            precise.price_unit,
+            precise_old.price_unit,
+            precise_new.price_unit,
             intrinsic.price_unit
         ) as price_unit,
         coalesce(
-            precise.price_atom,
+            precise_old.price_atom,
+            precise_new.price_atom,
             intrinsic.price_atom
         ) as price_atom
-    from token_times as tt
-    left join precise_prices as precise
+    from token_minutes as tt
+    left join precise_prices_old as precise_old
         on
-        tt.hour = precise.hour
-        and tt.token_address = precise.token_address
+        tt.hour = precise_old.hour
+        and tt.token_address = precise_old.token_address
+        and tt.minute < (select start_time from new_logic_start)
+    left join precise_prices_new as precise_new
+        on
+        tt.minute = precise_new.minute
+        and tt.token_address = precise_new.token_address
     left join intrinsic_prices as intrinsic
         on
         tt.hour = intrinsic.hour
@@ -144,7 +213,7 @@ prices_pre as (
 
 prices as (
     select
-        hour,
+        minute,
         token_address,
         decimals,
         case
@@ -227,7 +296,8 @@ wrapped_native_token as (
 ),
 
 -- The price of the native token is reconstructed from it chain-dependent wrapped version.
-native_token_prices as (
+-- Old logic for the native token price: the average of the Dune price feed over the hour.
+native_token_prices_old as (
     select -- noqa: ST06
         date_trunc('hour', minute) as hour, --noqa: RF04
         0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee as token_address,
@@ -240,8 +310,50 @@ native_token_prices as (
         and contract_address = (select native_token_address from wrapped_native_token)
         and minute >= cast('{{start_time}}' as timestamp) and minute < cast('{{end_time}}' as timestamp)
     group by 1, 2, 3
+),
+
+-- New logic for the native token price: the average of the Dune price feed over the window
+-- [minute - 30 minutes, minute + 30 minutes], for every minute of the accounting period from
+-- new_logic_start on. The price feed is read up to 30 minutes outside of the accounting period so
+-- that windows at the edges of the period are not cut off.
+native_token_prices_new as (
+    select -- noqa: ST06
+        m.timestamp as minute, --noqa: RF04
+        0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee as token_address,
+        18 as decimals,
+        avg(p.price) as price_unit,
+        avg(p.price) / pow(10, 18) as price_atom
+    from utils.minutes as m inner join prices.usd as p
+        on
+        p.blockchain = '{{blockchain}}'
+        and p.contract_address = (select native_token_address from wrapped_native_token)
+        and p.minute >= m.timestamp - interval '30' minute
+        and p.minute <= m.timestamp + interval '30' minute
+        and p.minute >= cast('{{start_time}}' as timestamp) - interval '30' minute
+        and p.minute <= cast('{{end_time}}' as timestamp) + interval '30' minute
+    where
+        m.timestamp >= cast('{{start_time}}' as timestamp)
+        and m.timestamp < cast('{{end_time}}' as timestamp)
+        and m.timestamp >= (select start_time from new_logic_start)
+    group by 1, 2, 3
+),
+
+-- Per-minute native token prices: before new_logic_start, the hourly price (old logic) is assigned
+-- to every minute of the hour; from new_logic_start on, the new logic is used.
+native_token_prices_per_minute as (
+    select -- noqa: ST06
+        ntp.hour + m.minute_offset * interval '1' minute as minute, --noqa: RF04
+        ntp.token_address,
+        ntp.decimals,
+        ntp.price_unit,
+        ntp.price_atom
+    from native_token_prices_old as ntp
+    cross join unnest(sequence(0, 59)) as m (minute_offset)
+    where ntp.hour < (select start_time from new_logic_start)
+    union all
+    select * from native_token_prices_new
 )
 
 select * from prices
 union all
-select * from native_token_prices
+select * from native_token_prices_per_minute

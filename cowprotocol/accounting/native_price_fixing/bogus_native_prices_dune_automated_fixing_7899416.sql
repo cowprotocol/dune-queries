@@ -30,7 +30,7 @@ with block_range as (
 all_trades as (
     select
         t.block_time,
-        date_trunc('hour', t.block_time) as hour, --noqa: RF04
+        date_trunc('minute', t.block_time) as minute, --noqa: RF04
         rd.auction_id,
         rd.environment,
         t.order_uid,
@@ -59,9 +59,9 @@ trades_with_dune_prices as (
         np.price_atom as native_token_atom_usd_price,
         np.price_unit as native_token_unit_usd_price
     from all_trades as t
-    left join prices as sp on t.hour = sp.hour and t.sell_token_address = sp.token_address
-    left join prices as bp on t.hour = bp.hour and t.buy_token_address = bp.token_address
-    left join prices as np on t.hour = np.hour and np.token_address = 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+    left join prices as sp on t.minute = sp.minute and t.sell_token_address = sp.token_address
+    left join prices as bp on t.minute = bp.minute and t.buy_token_address = bp.token_address
+    left join prices as np on t.minute = np.minute and np.token_address = 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 ),
 
 -- here we flag trades where two conditions are both satisfied:
