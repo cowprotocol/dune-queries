@@ -372,6 +372,23 @@ where
     or tx_hash = 0x784cf3f6df87fb6e49bcc11c981910d080a216b08242710a78d2755f2996eeac
     or tx_hash = 0x314ea467783097eacd6d56b8d170eb31bc526c84bf873109e8883a62d83667a3
 
+    -- for the week of December 8 - December 15, 2026
+    -- LOOM 0x42476f744292107e34519f9c357927074ea3f75d: wrong Dune price, irrelevant amounts
+    or tx_hash = 0x42ff6d63dbee88ade3c0d3f68762e14305a5ac6abbe450e325e2bd663120f19b
+    or tx_hash = 0x4ff5a0184ebb29a813c18b470e475cf48b3321e76a35286e71cca4af7ae410ac
+    or tx_hash = 0x6d743ba43a7b3ae0c143d5e5c275797d6f036d00d5fc267cb31eb98f29870011
+    or tx_hash = 0xf5dc927ba518bae7fba138269929742ab8ffb20901ca2d62dc93ac9993d25b16
+    or tx_hash = 0x1726c5e179f7e7da68efccb602edfb49362c227bcace8de07af0a2009f6ca381
+    -- RYU 0xca530408c3e552b020a2300debc7bd18820fb42f: wrong Dune price, irrelevant amounts
+    or tx_hash = 0xac8a964ed299e8d89e4b8c90484db9ef5ebe82612e775e82b746160fbc816db9
+    or tx_hash = 0x1e8113532a28ee763a48dbca403fddf6585d2ed5f5e9cc545b67453a458ecb5c
+    or tx_hash = 0x4589adb7b09140fff106eb661d9715e659e1c05541cb9ba37fcadf5d62a89d70
+    -- XEN token
+    or tx_hash = 0xc08ab4c58f5329b475624e1868bb2827f39ab5810f61be5b92ab4bafbcde40fe
+    -- INUINU 0xc6bdb96e29c38dc43f014eed44de4106a6a8eb5f: wrong Dune price, irrelevant amounts
+    or tx_hash = 0x5029bc19275418905deac52e7a51d526f67d15a60d90cbfdebae272be5ef8fc4
+    -- KIZUNA 0x470c8950c0c3aa4b09654bc73b004615119a44b5: wrong Dune price, irrelevant amounts
+    or tx_hash = 0x4fcd8b55c43a8092e7ccb3d9bac1b248228278c9ebc94df617199ebc286bf12c
 
 -- Base
 union all
