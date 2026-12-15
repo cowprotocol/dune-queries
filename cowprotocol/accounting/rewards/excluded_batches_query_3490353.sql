@@ -385,7 +385,6 @@ where
     -- XEN token
     or tx_hash = 0xc08ab4c58f5329b475624e1868bb2827f39ab5810f61be5b92ab4bafbcde40fe
 
-
 -- Base
 union all
 select distinct tx_hash
