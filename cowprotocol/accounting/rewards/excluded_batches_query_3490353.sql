@@ -382,8 +382,13 @@ where
     -- RYU 0xca530408c3e552b020a2300debc7bd18820fb42f: wrong Dune price, irrelevant amounts
     or tx_hash = 0xac8a964ed299e8d89e4b8c90484db9ef5ebe82612e775e82b746160fbc816db9
     or tx_hash = 0x1e8113532a28ee763a48dbca403fddf6585d2ed5f5e9cc545b67453a458ecb5c
+    or tx_hash = 0x4589adb7b09140fff106eb661d9715e659e1c05541cb9ba37fcadf5d62a89d70
     -- XEN token
     or tx_hash = 0xc08ab4c58f5329b475624e1868bb2827f39ab5810f61be5b92ab4bafbcde40fe
+    -- INUINU 0xc6bdb96e29c38dc43f014eed44de4106a6a8eb5f: wrong Dune price, irrelevant amounts
+    or tx_hash = 0x5029bc19275418905deac52e7a51d526f67d15a60d90cbfdebae272be5ef8fc4
+    -- KIZUNA 0x470c8950c0c3aa4b09654bc73b004615119a44b5: wrong Dune price, irrelevant amounts
+    or tx_hash = 0x4fcd8b55c43a8092e7ccb3d9bac1b248228278c9ebc94df617199ebc286bf12c
 
 -- Base
 union all
