@@ -267,29 +267,58 @@ final as (
 ),
 
 
-cip94_hodl_safes_mapping_1 as (
-    select
+cip94_hodl_safes_mapping_1_pre as (
+    select distinct
         f.solver_address,
-        max(hs.hodl_safe_address) as hodl_safe_address
+        hs.hodl_safe_address
     from final as f
     inner join dune.cowprotocol.hodl_safes as hs
         on lower(substr(f.name, strpos(f.name, '-') + 1)) = lower(hs.solver_name)
     where f.service_fee_enabled
-    group by f.solver_address
-    having count(*) = 1
 ),
 
-cip94_hodl_safes_mapping_2 as (
+mapping_1_stat as (
     select
+        solver_address,
+        count(*) as num_hodl_safe_addresses
+    from cip94_hodl_safes_mapping_1_pre
+    group by 1
+),
+
+cip94_hodl_safes_mapping_1 as (
+    select
+        a.solver_address,
+        a.hodl_safe_address
+    from cip94_hodl_safes_mapping_1_pre as a inner join mapping_1_stat as b
+    on a.solver_address = b.solver_address and b.num_hodl_safe_addresses = 1
+),
+
+cip94_hodl_safes_mapping_2_pre as (
+    select distinct
         f.solver_address,
-        max(hs.hodl_safe_address) as hodl_safe_address
+        hodl_safe_address
     from final as f
     inner join dune.cowprotocol.hodl_safes as hs
         on f.reward_target = hs.reward_target
     where f.service_fee_enabled
-    group by f.solver_address
-    having count(*) = 1
 ),
+
+mapping_2_stat as (
+    select
+        solver_address,
+        count(*) as num_hodl_safe_addresses
+    from cip94_hodl_safes_mapping_2_pre
+    group by 1
+),
+
+cip94_hodl_safes_mapping_2 as (
+    select
+        a.solver_address,
+        a.hodl_safe_address
+    from cip94_hodl_safes_mapping_2_pre as a inner join mapping_2_stat as b
+    on a.solver_address = b.solver_address and b.num_hodl_safe_addresses = 1
+),
+
 
 cip94_hodl_safes_mapping as (
     select
