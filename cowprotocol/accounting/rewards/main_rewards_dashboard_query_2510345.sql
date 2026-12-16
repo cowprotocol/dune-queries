@@ -285,7 +285,7 @@ cip94_hodl_safes_mapping_2 as (
         arbitrary(hs.hodl_safe_address) as hodl_safe_address
     from final as f
     inner join dune.cowprotocol.hodl_safes as hs
-        on f.reward_target = cast(hs.reward_target as varbinary)
+        on f.reward_target = from_hex(hs.reward_target)
     where f.service_fee_enabled
     group by 1
     having count(distinct hs.hodl_safe_address) = 1
