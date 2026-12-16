@@ -131,6 +131,8 @@ aggregate_results as (
     select
         pr.solver,
         coalesce(pr.reward_wei, 0) / pow(10, 18) as primary_reward_eth,
+        coalesce(pr.performance_reward_wei, 0) / pow(10, 18) as performance_reward_eth,
+        coalesce(pr.consistency_reward_wei, 0) / pow(10, 18) as consistency_reward_eth,
         coalesce(pr.network_fee_wei, 0) / pow(10, 18) as network_fee_eth,
         coalesce(pr.execution_cost_wei, 0) / pow(10, 18) as execution_cost_eth,
         coalesce(pr.reward_wei, 0) / pow(10, 18) * cr.cow_per_native_token as primary_reward_cow,
