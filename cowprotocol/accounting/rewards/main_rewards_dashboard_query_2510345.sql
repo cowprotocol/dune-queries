@@ -21,35 +21,27 @@ named_results as (
 ),
 
 -- BEGIN SOLVER REWARDS
-auction_data_pre as (
-    select
-        ad.environment,
-        ad.auction_id,
-        ad.solver,
-        ad.total_network_fee,
-        ad.total_execution_cost,
-        ad.capped_payment
-    from "query_5270914(blockchain='{{blockchain}}',start_time='{{start_time}}',end_time='{{end_time}}')" as ad
-    inner join auction_range on ad.environment = auction_range.environment
-    where ad.auction_id >= auction_range.min_auction_id and ad.auction_id <= auction_range.max_auction_id
-),
-
+-- no need to re-join query_5270914 with auction_range (derived from the same query): every row lies within
+-- its own environment's [min, max] auction id range, so that join only filters rows with null environment/auction_id
 auction_data as (
     select
-        ad.environment,
-        ad.auction_id,
         ad.solver,
         ad.total_network_fee,
         ad.total_execution_cost,
         ad.capped_payment * coalesce(ea.multiplier, 1) as capped_payment
-    from auction_data_pre as ad left outer join "query_4842868(blockchain='{{blockchain}}')" as ea on ad.environment = ea.environment and ad.auction_id = ea.auction_id
+    from "query_5270914(blockchain='{{blockchain}}',start_time='{{start_time}}',end_time='{{end_time}}')" as ad
+    left outer join "query_4842868(blockchain='{{blockchain}}')" as ea
+        on ad.environment = ea.environment and ad.auction_id = ea.auction_id
+    where ad.environment is not null and ad.auction_id is not null
 ),
 
--- AKA Performance Rewards
+-- primary (AKA performance) rewards, network fees and execution costs in a single aggregation
 primary_rewards as (
     select
         solver,
-        cast(sum(capped_payment) as double) as reward_wei
+        cast(sum(capped_payment) as double) as reward_wei,
+        cast(sum(total_network_fee) as double) as network_fee_wei,
+        cast(sum(total_execution_cost) as double) as execution_cost_wei
     from auction_data
     group by solver
 ),
@@ -66,28 +58,23 @@ solver_competition_rewards as (
         a.solver,
         coalesce(a.reward_wei, 0) as performance_reward_wei,
         coalesce(b.consistency_reward_wei, 0) as consistency_reward_wei,
-        coalesce(a.reward_wei, 0) + coalesce(b.consistency_reward_wei, 0) as reward_wei
+        coalesce(a.reward_wei, 0) + coalesce(b.consistency_reward_wei, 0) as reward_wei,
+        a.network_fee_wei,
+        a.execution_cost_wei
     from primary_rewards as a inner join consistency_rewards as b on a.solver = b.solver
 ),
 
-fees_and_costs as (
-    select
-        solver,
-        cast(sum(total_network_fee) as double) as network_fee_wei,
-        cast(sum(total_execution_cost) as double) as execution_cost_wei
-    from auction_data
-    group by solver
-),
-
-conversion_prices as (
-    select
-        cow_price,
-        native_token_price
-    from dune.cowprotocol.result_accounting_cow_and_native_prices_per_chain
-    where
-        blockchain = '{{blockchain}}'
-        and end_time > date_add('day', -1, cast('{{end_time}}' as timestamp))
-        and end_time < date_add('day', +1, cast('{{end_time}}' as timestamp))
+-- always exactly one row (null if no price is found, an error if several are), so it can be cross joined
+-- once instead of repeating the same scalar subquery in every column that converts to COW
+conversion_rate as (
+    select (
+        select native_token_price / cow_price
+        from dune.cowprotocol.result_accounting_cow_and_native_prices_per_chain
+        where
+            blockchain = '{{blockchain}}'
+            and end_time > date_add('day', -1, cast('{{end_time}}' as timestamp))
+            and end_time < date_add('day', +1, cast('{{end_time}}' as timestamp))
+    ) as cow_per_native_token
 ),
 
 -- BEGIN QUOTE REWARDS
@@ -109,14 +96,17 @@ winning_quotes as (
         oq.order_uid,
         quote_solver as solver
     from order_quotes as oq
-    inner join cow_protocol_{{blockchain}}.trades as t on oq.order_uid = t.order_uid and oq.quote_solver != 0x0000000000000000000000000000000000000000
+    inner join cow_protocol_{{blockchain}}.trades as t on oq.order_uid = t.order_uid
+    where oq.quote_solver != 0x0000000000000000000000000000000000000000
 ),
 
 flat_quote_rewards as (
     select
-        solver,
-        least({{quote_reward}}, {{quote_cap_native_token}} * (select native_token_price / cow_price from conversion_prices)) * count(*) as quote_reward
-    from winning_quotes group by solver
+        wq.solver,
+        least({{quote_reward}}, {{quote_cap_native_token}} * cr.cow_per_native_token) * count(*) as quote_reward
+    from winning_quotes as wq
+    cross join conversion_rate as cr
+    group by wq.solver, cr.cow_per_native_token
 ),
 
 -- accounting periods from CIP-88 on: the rewards computed for the payout, in COW before service fee;
@@ -140,15 +130,16 @@ quote_rewards as (
 aggregate_results as (
     select
         pr.solver,
-        coalesce(reward_wei, 0) / pow(10, 18) as primary_reward_eth,
-        coalesce(performance_reward_wei, 0) / pow(10, 18) as performance_reward_eth,
-        coalesce(consistency_reward_wei, 0) / pow(10, 18) as consistency_reward_eth,
-        coalesce(network_fee_wei, 0) / pow(10, 18) as network_fee_eth,
-        coalesce(execution_cost_wei, 0) / pow(10, 18) as execution_cost_eth,
-        coalesce(reward_wei, 0) / pow(10, 18) * (select native_token_price / cow_price from conversion_prices) as primary_reward_cow,
-        coalesce(performance_reward_wei, 0) / pow(10, 18) * (select native_token_price / cow_price from conversion_prices) as performance_reward_cow,
-        coalesce(consistency_reward_wei, 0) / pow(10, 18) * (select native_token_price / cow_price from conversion_prices) as consistency_reward_cow
-    from solver_competition_rewards as pr left outer join fees_and_costs as fc on pr.solver = fc.solver
+        coalesce(pr.reward_wei, 0) / pow(10, 18) as primary_reward_eth,
+        coalesce(pr.performance_reward_wei, 0) / pow(10, 18) as performance_reward_eth,
+        coalesce(pr.consistency_reward_wei, 0) / pow(10, 18) as consistency_reward_eth,
+        coalesce(pr.network_fee_wei, 0) / pow(10, 18) as network_fee_eth,
+        coalesce(pr.execution_cost_wei, 0) / pow(10, 18) as execution_cost_eth,
+        coalesce(pr.reward_wei, 0) / pow(10, 18) * cr.cow_per_native_token as primary_reward_cow,
+        coalesce(pr.performance_reward_wei, 0) / pow(10, 18) * cr.cow_per_native_token as performance_reward_cow,
+        coalesce(pr.consistency_reward_wei, 0) / pow(10, 18) * cr.cow_per_native_token as consistency_reward_cow
+    from solver_competition_rewards as pr
+    cross join conversion_rate as cr
 ),
 
 solvers as (
@@ -192,9 +183,9 @@ service_fee_flag as (
         solver,
         service_fee,
         case
-            when service_fee and cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then 0.85
-            when service_fee and cast('{{start_time}}' as timestamp) >= cast('2026-12-08 00:00:00' as timestamp) then 0.9
-            else 1
+            when not coalesce(service_fee, false) then 1
+            when cast('{{start_time}}' as timestamp) < timestamp '2026-12-08 00:00' then 0.85
+            else 0.9
         end as service_fee_factor
     from "query_4298142(blockchain='{{blockchain}}', start_time='{{start_time}}', end_time='{{end_time}}')"
 ),
@@ -229,10 +220,11 @@ extended_payout_data as (
         cd.primary_reward_eth + cd.slippage_eth + cd.network_fee_eth as total_outgoing_eth,
         coalesce(cd.primary_reward_eth + cd.slippage_eth + cd.network_fee_eth < 0, false) as is_overdraft,
         cd.slippage_eth + cd.network_fee_eth as reimbursement_eth,
-        (cd.slippage_eth + cd.network_fee_eth) * (select native_token_price / cow_price from conversion_prices) as reimbursement_cow,
+        (cd.slippage_eth + cd.network_fee_eth) * cr.cow_per_native_token as reimbursement_cow,
         cd.primary_reward_cow as total_cow_reward,
         cd.primary_reward_eth as total_eth_reward
     from combined_data_after_service_fee as cd
+    cross join conversion_rate as cr
 )
 
 select  --noqa: ST06
