@@ -225,41 +225,114 @@ extended_payout_data as (
         cd.primary_reward_eth as total_eth_reward
     from combined_data_after_service_fee as cd
     cross join conversion_rate as cr
+),
+
+final as (
+    select  --noqa: ST06
+        name,
+        epd.solver as solver_address,
+        reward_target,
+        quote_reward,
+        case
+            when is_overdraft then null
+            when reimbursement_eth > 0 and total_cow_reward < 0
+                then reimbursement_eth + total_eth_reward
+            when reimbursement_eth < 0 and total_cow_reward > 0
+                then 0
+            else reimbursement_eth
+        end as native_token_transfer,
+        case
+            when is_overdraft then null
+            when reimbursement_eth > 0 and total_cow_reward < 0
+                then 0
+            when reimbursement_eth < 0 and total_cow_reward > 0
+                then reimbursement_cow + total_cow_reward
+            else total_cow_reward
+        end as cow_transfer,
+        case
+            when is_overdraft then total_outgoing_eth
+        end as overdraft,
+        slippage_eth as slippage_native_token,
+        slippage_per_tx,
+        service_fee_enabled,
+        reimbursement_eth as reimbursement_native_token,
+        reimbursement_cow,
+        total_cow_reward,
+        performance_reward_cow,
+        consistency_reward_cow,
+        network_fee_eth as network_fee_native_token,
+        execution_cost_eth as execution_cost_native_token
+    from extended_payout_data as epd
+    left join named_results as nr on epd.solver = nr.solver
+),
+
+
+cip94_hodl_safes_mapping_1 as (
+    select
+        f.solver_address,
+        max(hs.hodl_safe_address) as hodl_safe_address
+    from final as f
+    inner join dune.cowprotocol.hodl_safes as hs
+        on lower(substr(f.name, strpos(f.name, '-') + 1)) = lower(hs.solver_name)
+    where f.service_fee_enabled
+    group by f.solver_address
+    having count(*) = 1
+),
+
+cip94_hodl_safes_mapping_2 as (
+    select
+        f.solver_address,
+        max(hs.hodl_safe_address) as hodl_safe_address
+    from final as f
+    inner join dune.cowprotocol.hodl_safes as hs
+        on f.reward_target = hs.reward_target
+    where f.service_fee_enabled
+    group by f.solver_address
+    having count(*) = 1
+),
+
+cip94_hodl_safes_mapping as (
+    select
+        coalesce(m1.solver_address, m2.solver_address) as solver_address,
+        coalesce(m1.hodl_safe_address, m2.hodl_safe_address) as hodl_safe_address
+    from cip94_hodl_safes_mapping_1 as m1
+    full outer join cip94_hodl_safes_mapping_2 as m2
+        on m1.solver_address = m2.solver_address
 )
 
-select  --noqa: ST06
-    name,
-    epd.solver as solver_address,
-    reward_target,
-    quote_reward,
+select
+    f.name,
+    f.solver_address,
+    f.reward_target,
+    coalesce(m.hodl_safe_address, null) as hodl_address,
+    f.quote_reward,
     case
-        when is_overdraft then null
-        when reimbursement_eth > 0 and total_cow_reward < 0
-            then reimbursement_eth + total_eth_reward
-        when reimbursement_eth < 0 and total_cow_reward > 0
-            then 0
-        else reimbursement_eth
-    end as native_token_transfer,
+        when coalesce(m.hodl_safe_address, null) is null then f.quote_reward
+        else 0.8 * f.quote_reward
+    end as quote_reward_to_reward_target,
     case
-        when is_overdraft then null
-        when reimbursement_eth > 0 and total_cow_reward < 0
-            then 0
-        when reimbursement_eth < 0 and total_cow_reward > 0
-            then reimbursement_cow + total_cow_reward
-        else total_cow_reward
-    end as cow_transfer,
+        when coalesce(m.hodl_safe_address, null) is null then null
+        else 0.2 * f.quote_reward
+    end as quote_reward_to_hodl_address,
+    f.native_token_transfer,
+    f.cow_transfer,
     case
-        when is_overdraft then total_outgoing_eth
-    end as overdraft,
-    slippage_eth as slippage_native_token,
-    slippage_per_tx,
-    service_fee_enabled,
-    reimbursement_eth as reimbursement_native_token,
-    reimbursement_cow,
-    total_cow_reward,
-    performance_reward_cow,
-    consistency_reward_cow,
-    network_fee_eth as network_fee_native_token,
-    execution_cost_eth as execution_cost_native_token
-from extended_payout_data as epd
-left join named_results as nr on epd.solver = nr.solver
+        when coalesce(m.hodl_safe_address, null) is null then f.cow_transfer
+        else 0.8 * f.cow_transfer
+    end as cow_transfer_to_reward_target,
+    case
+        when coalesce(m.hodl_safe_address, null) is null then null
+        else 0.2 * f.cow_transfer
+    end as cow_transfer_to_hodl_address,
+    f.overdraft,
+    f.slippage_native_token,
+    f.slippage_per_tx,
+    f.service_fee_enabled,
+    f.reimbursement_native_token,
+    f.reimbursement_cow,
+    f.total_cow_reward,
+    f.performance_reward_cow,
+    f.consistency_reward_cow,
+    f.network_fee_native_token,
+    f.execution_cost_native_token
+from final as f left join cip94_hodl_safes_mapping as m on f.solver_address = m.solver_address
