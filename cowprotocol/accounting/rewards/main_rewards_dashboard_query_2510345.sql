@@ -299,7 +299,7 @@ cip94_hodl_safes_mapping_2_pre as (
         hodl_safe_address
     from final as f
     inner join dune.cowprotocol.hodl_safes as hs
-        on f.reward_target = hs.reward_target
+        on f.reward_target = cast(hs.reward_target as varbinary)
     where f.service_fee_enabled
 ),
 
