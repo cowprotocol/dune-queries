@@ -391,6 +391,12 @@ where
     or tx_hash = 0x4fcd8b55c43a8092e7ccb3d9bac1b248228278c9ebc94df617199ebc286bf12c
     -- PORK 0xb9f599ce614Feb2e1BBe58F180F370D05b39344E
     or tx_hash = 0x4a208c821127c31df70fbb60d58e73093313cf3d2af41349794d349ec4d5969c
+    -- MEMECOIN 0x498eba8d81f2f9b144a836570f9b4621b0f11e7c: illiquid token, price not reliable
+    or tx_hash = 0x4f8f71113739fad0b02804e22ebf4fda1ed8e5e4002e8ce6a508cf9f039fcb12
+    -- INV 0x41d5d79431a913c4ae7d69a668ecdfe5ff9dfb68: illiquid token, price not reliable
+    or tx_hash = 0x7b975b7d68a900b9d15ebcf4b22b8e936650dc5629cd1257303b97e99d4b8039
+    -- wQUIL 0x8143182a775c54578c8b7b3ef77982498866945d: illiquid token, price not reliable
+    or tx_hash = 0x6d67f3dd2383c08d7f4ed514f9b4de5ccd157281e953033b55f1883ae2d081b6
 
 -- Base
 union all
