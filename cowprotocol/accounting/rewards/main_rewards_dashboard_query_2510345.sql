@@ -290,7 +290,7 @@ cip94_hodl_safes_mapping_1 as (
         a.solver_address,
         a.hodl_safe_address
     from cip94_hodl_safes_mapping_1_pre as a inner join mapping_1_stat as b
-    on a.solver_address = b.solver_address and b.num_hodl_safe_addresses = 1
+        on a.solver_address = b.solver_address and b.num_hodl_safe_addresses = 1
 ),
 
 cip94_hodl_safes_mapping_2_pre as (
@@ -316,7 +316,7 @@ cip94_hodl_safes_mapping_2 as (
         a.solver_address,
         a.hodl_safe_address
     from cip94_hodl_safes_mapping_2_pre as a inner join mapping_2_stat as b
-    on a.solver_address = b.solver_address and b.num_hodl_safe_addresses = 1
+        on a.solver_address = b.solver_address and b.num_hodl_safe_addresses = 1
 ),
 
 
