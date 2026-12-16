@@ -480,6 +480,10 @@ where
     -- fee withdrawal settlement: unsold buffer tokens counted as solver slippage
     or tx_hash = 0x325668c05ccbcb0260e5480453fb7d48398001c8bcf9a7e22bf258775a16ceac
 
+    -- for the week of December 8 - December 15, 2026
+    -- XCHAT 0xbb8041a8d875234c952bd92b102f8861565e7777: illiquid token, price not reliable
+    or tx_hash = 0xc5e31b43faae6b4850d7da1a9e8829fad08f772fb67caea5eea2af4265f4c123
+
 -- GNOSIS
 union all
 select distinct tx_hash
