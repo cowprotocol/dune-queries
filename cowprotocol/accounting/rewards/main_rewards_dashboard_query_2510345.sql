@@ -307,21 +307,21 @@ select
     coalesce(m.hodl_safe_address, null) as hodl_address,
     f.quote_reward,
     case
-        when coalesce(m.hodl_safe_address, null) is null or cast('{{end_time}}' as timestamp) < cast('2026-12-08 00:00' as timestamp) then f.quote_reward
+        when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then f.quote_reward
         else 0.8 * f.quote_reward
     end as quote_reward_to_reward_target,
     case
-        when coalesce(m.hodl_safe_address, null) is null or cast('{{end_time}}' as timestamp) < cast('2026-12-08 00:00' as timestamp) then null
+        when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then null
         else 0.2 * f.quote_reward
     end as quote_reward_to_hodl_address,
     f.native_token_transfer,
     f.cow_transfer,
     case
-        when coalesce(m.hodl_safe_address, null) is null or cast('{{end_time}}' as timestamp) < cast('2026-12-08 00:00' as timestamp) then f.cow_transfer
+        when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then f.cow_transfer
         else 0.8 * f.cow_transfer
     end as cow_transfer_to_reward_target,
     case
-        when coalesce(m.hodl_safe_address, null) is null or cast('{{end_time}}' as timestamp) < cast('2026-12-08 00:00' as timestamp) then null
+        when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then null
         else 0.2 * f.cow_transfer
     end as cow_transfer_to_hodl_address,
     f.overdraft,
