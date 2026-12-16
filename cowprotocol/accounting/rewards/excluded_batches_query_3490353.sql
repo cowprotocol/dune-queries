@@ -389,6 +389,8 @@ where
     or tx_hash = 0x5029bc19275418905deac52e7a51d526f67d15a60d90cbfdebae272be5ef8fc4
     -- KIZUNA 0x470c8950c0c3aa4b09654bc73b004615119a44b5: wrong Dune price, irrelevant amounts
     or tx_hash = 0x4fcd8b55c43a8092e7ccb3d9bac1b248228278c9ebc94df617199ebc286bf12c
+    -- PORK 0xb9f599ce614Feb2e1BBe58F180F370D05b39344E
+    or tx_hash = 0x4a208c821127c31df70fbb60d58e73093313cf3d2af41349794d349ec4d5969c
 
 -- Base
 union all
