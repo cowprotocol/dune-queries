@@ -12,11 +12,22 @@
 -- - price_unit:    USD price of one unit (pow(10, decimals) atoms)
 -- - price_atom:    USD price of one atom (1 / pow(10, decimals) units)
 
+-- Tokens of the buffer imbalances and of the protocol fees
 with token_times as (
     select distinct
         token_address,
         date_trunc('hour', block_time) as hour --noqa: RF04
-    from "query_8863696(start_time='{{start_time}}',end_time='{{end_time}}')"
+    from (
+        select
+            block_time,
+            token_address
+        from "query_8863696(start_time='{{start_time}}',end_time='{{end_time}}')"
+        union all
+        select
+            block_time,
+            token_address
+        from "query_9322493(start_time='{{start_time}}',end_time='{{end_time}}')"
+    ) as t
     where token_address != '11111111111111111111111111111111'  -- native SOL priced below
 ),
 
