@@ -13,15 +13,23 @@
 --
 -- Fees come from the Solana order data upload (prod).
 
-with settlements as (
+with auction_range as (
+    select
+        min(auction_id) as starting_auction_id,
+        max(auction_id) as ending_auction_id
+    from "query_9163100(start_time='{{start_time}}',end_time='{{end_time}}')"
+    where environment = 'prod'
+),
+
+settlements as (
     select
         call_tx_id as tx_id,
         min(call_block_time) as block_time,
         min(account_solver) as solver
     from cow_protocol_solana.cow_settlement_call_begin_settle
     where
-        call_block_time >= cast('{{start_time}}' as timestamp)
-        and call_block_time < cast('{{end_time}}' as timestamp)
+        call_block_time >= cast('{{start_time}}' as timestamp) - interval '1' hour
+        and call_block_time < cast('{{end_time}}' as timestamp) + interval '1' hour
     group by 1
 )
 
@@ -38,5 +46,5 @@ inner join settlements as s on o.tx_signature = s.tx_id
 where
     o.environment = 'prod'
     and o.protocol_fee > 0
-    and o.auction_timestamp >= cast('{{start_time}}' as timestamp) - interval '1' day
-    and o.auction_timestamp < cast('{{end_time}}' as timestamp)
+    and o.auction_id >= (select a.starting_auction_id from auction_range as a)
+    and o.auction_id <= (select a.ending_auction_id from auction_range as a)
