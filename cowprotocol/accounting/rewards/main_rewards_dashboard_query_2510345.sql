@@ -339,10 +339,6 @@ gross_transfers as (
     from final as f left join cip94_hodl_safes_mapping as m on f.solver_address = m.solver_address
 ),
 
-overdraft_cutoff as (
-    select if('{{overdraft_block}}' = '', null, cast('{{overdraft_block}}' as bigint)) as block_number
-),
-
 overdraft_update_events as (
     select
         bytearray_substring(topic1, 13, 20) as solver,
@@ -353,7 +349,8 @@ overdraft_update_events as (
         contract_address = 0x8fd67ea651329fd142d7cfd8e90406f133f26e8a
         and topic0 = 0x5e00297b9c4f8fef460c4d7123316eeeb08a64a0930d1d9cae0b61b7f663b254
         and block_time >= cast('2025-08-01' as timestamp)
-        and block_number <= (select block_number from overdraft_cutoff)
+        and block_time < cast('{{end_time}}' as timestamp)
+        and '{{withhold_overdrafts}}' = 'true'
 ),
 
 outstanding_overdrafts as (
@@ -368,34 +365,44 @@ overdraft_inputs as (
     select
         gt.*,
         cr.cow_per_native_token,
-        oc.block_number is not null as withholds_overdrafts,
-        if(oc.block_number is not null, coalesce(oo.outstanding_overdraft, 0)) as outstanding_overdraft,
+        '{{withhold_overdrafts}}' = 'true' as withholds_overdrafts,
+        if('{{withhold_overdrafts}}' = 'true', coalesce(oo.outstanding_overdraft, 0)) as outstanding_overdraft,
         coalesce(-gt.overdraft, 0) as new_overdraft,
+        if(gt.native_token_transfer >= 1e-12, gt.native_token_transfer, 0) as native_to_solver,
         if(gt.quote_reward_to_reward_target >= 1, gt.quote_reward_to_reward_target, 0) as quote_to_reward_target,
         if(gt.cow_transfer_to_reward_target >= 1, gt.cow_transfer_to_reward_target, 0) as cow_to_reward_target,
         if(gt.quote_reward_to_hodl_address >= 1, gt.quote_reward_to_hodl_address, 0) as quote_to_hodl_address,
         if(gt.cow_transfer_to_hodl_address >= 1, gt.cow_transfer_to_hodl_address, 0) as cow_to_hodl_address
     from gross_transfers as gt
     cross join conversion_rate as cr
-    cross join overdraft_cutoff as oc
     left join outstanding_overdrafts as oo on gt.solver_address = oo.solver
 ),
 
 overdraft_coverage as (
     select
         *,
+        least(native_to_solver, coalesce(outstanding_overdraft + new_overdraft, 0)) as coverable_native,
         least(
             quote_to_reward_target + cow_to_reward_target + quote_to_hodl_address + cow_to_hodl_address,
-            coalesce((outstanding_overdraft + new_overdraft) * cow_per_native_token, 0)
+            coalesce(greatest(outstanding_overdraft + new_overdraft - native_to_solver, 0) * cow_per_native_token, 0)
         ) as coverable_cow
     from overdraft_inputs
+),
+
+overdraft_repayment as (
+    select
+        *,
+        coverable_native + coalesce(coverable_cow / cow_per_native_token, 0) as coverable_overdraft
+    from overdraft_coverage
 ),
 
 overdraft_withholding as (
     select
         *,
-        if(coverable_cow >= 1 and coverable_cow / cow_per_native_token >= 1e-12, coverable_cow, 0) as cow_withheld
-    from overdraft_coverage
+        if(coverable_overdraft >= 1e-12, coverable_native, 0) as native_withheld,
+        if(coverable_overdraft >= 1e-12, coverable_cow, 0) as cow_withheld,
+        if(coverable_overdraft >= 1e-12, coverable_overdraft, 0) as overdraft_withheld
+    from overdraft_repayment
 )
 
 select
@@ -414,9 +421,10 @@ select
     - least(cow_to_hodl_address, greatest(cow_withheld - quote_to_reward_target - cow_to_reward_target - quote_to_hodl_address, 0)) as cow_transfer_to_hodl_address,
     overdraft,
     outstanding_overdraft,
+    if(withholds_overdrafts, native_withheld) as native_token_withheld,
     if(withholds_overdrafts, cow_withheld) as cow_withheld,
-    if(withholds_overdrafts and new_overdraft - cow_withheld / cow_per_native_token > 1e-12, new_overdraft - cow_withheld / cow_per_native_token) as add_overdraft,
-    if(withholds_overdrafts and cow_withheld / cow_per_native_token - new_overdraft >= 1e-12, cow_withheld / cow_per_native_token - new_overdraft) as pay_overdraft,
+    if(withholds_overdrafts and new_overdraft - overdraft_withheld > 1e-12, new_overdraft - overdraft_withheld) as add_overdraft,
+    if(withholds_overdrafts and overdraft_withheld - new_overdraft >= 1e-12, overdraft_withheld - new_overdraft) as pay_overdraft,
     slippage_native_token,
     slippage_per_tx,
     service_fee_enabled,

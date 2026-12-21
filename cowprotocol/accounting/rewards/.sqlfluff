@@ -14,4 +14,4 @@ blockchain=ethereum
 upper_cap=0.012
 lower_cap=-0.01
 chain=ethereum
-overdraft_block=24000000
+withhold_overdrafts=true
