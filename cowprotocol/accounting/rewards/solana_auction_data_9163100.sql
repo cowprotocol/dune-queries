@@ -19,8 +19,8 @@ with slot_range as (
         max(slot) as end_slot
     from solana.blocks
     where
-        time >= cast('{{start_time}}' as timestamp) - interval '1' day
-        and time <  cast('{{end_time}}' as timestamp) + interval '1' day
+        time >= cast('{{start_time}}' as timestamp)
+        and time <  cast('{{end_time}}' as timestamp)
         -- partition pruning; solana.blocks is huge
         and date >= cast(cast('{{start_time}}' as timestamp) as date) - interval '1' day
         and date <= cast(cast('{{end_time}}' as timestamp) as date) + interval '1' day
