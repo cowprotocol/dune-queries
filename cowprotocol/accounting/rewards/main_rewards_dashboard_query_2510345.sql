@@ -248,7 +248,7 @@ final as (
             when reimbursement_eth < 0 and total_cow_reward > 0
                 then reimbursement_cow + total_cow_reward
             else total_cow_reward
-        end as cow_transfer,
+        end as solve_reward,
         case
             when is_overdraft then total_outgoing_eth
         end as overdraft,
@@ -310,21 +310,21 @@ gross_transfers as (
         case
             when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then f.quote_reward
             else 0.8 * f.quote_reward
-        end as quote_reward_to_reward_target,
+        end as quote_reward_to_reward_address,
         case
             when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then null
             else 0.2 * f.quote_reward
         end as quote_reward_to_hodl_address,
         f.native_token_transfer,
-        f.cow_transfer,
+        f.solve_reward,
         case
-            when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then f.cow_transfer
-            else 0.8 * f.cow_transfer
-        end as cow_transfer_to_reward_target,
+            when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then f.solve_reward
+            else 0.8 * f.solve_reward
+        end as solve_reward_to_reward_address,
         case
             when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then null
-            else 0.2 * f.cow_transfer
-        end as cow_transfer_to_hodl_address,
+            else 0.2 * f.solve_reward
+        end as solve_reward_to_hodl_address,
         f.overdraft,
         f.slippage_native_token,
         f.slippage_per_tx,
@@ -355,10 +355,10 @@ overdraft_inputs as (
         if('{{withhold_overdrafts}}' = 'true' and cast('{{start_time}}' as timestamp) >= cast('2026-12-15 00:00:00' as timestamp), coalesce(oo.outstanding_overdraft, 0)) as outstanding_overdraft,
         coalesce(-gt.overdraft, 0) as new_overdraft,
         if(gt.native_token_transfer >= 1e-12, gt.native_token_transfer, 0) as native_to_solver,
-        if(gt.quote_reward_to_reward_target >= 1, gt.quote_reward_to_reward_target, 0) as quote_to_reward_target,
-        if(gt.cow_transfer_to_reward_target >= 1, gt.cow_transfer_to_reward_target, 0) as cow_to_reward_target,
+        if(gt.quote_reward_to_reward_address >= 1, gt.quote_reward_to_reward_address, 0) as quote_to_reward_address,
+        if(gt.solve_reward_to_reward_address >= 1, gt.solve_reward_to_reward_address, 0) as solve_to_reward_address,
         if(gt.quote_reward_to_hodl_address >= 1, gt.quote_reward_to_hodl_address, 0) as quote_to_hodl_address,
-        if(gt.cow_transfer_to_hodl_address >= 1, gt.cow_transfer_to_hodl_address, 0) as cow_to_hodl_address
+        if(gt.solve_reward_to_hodl_address >= 1, gt.solve_reward_to_hodl_address, 0) as solve_to_hodl_address
     from gross_transfers as gt
     cross join conversion_rate as cr
     left join outstanding_overdrafts as oo on gt.solver_address = oo.solver
@@ -369,7 +369,7 @@ overdraft_coverage as (
         *,
         least(native_to_solver, coalesce(outstanding_overdraft + new_overdraft, 0)) as coverable_native,
         least(
-            quote_to_reward_target + cow_to_reward_target + quote_to_hodl_address + cow_to_hodl_address,
+            quote_to_reward_address + solve_to_reward_address + quote_to_hodl_address + solve_to_hodl_address,
             coalesce(greatest(outstanding_overdraft + new_overdraft - native_to_solver, 0) * cow_per_native_token, 0)
         ) as coverable_cow
     from overdraft_inputs
@@ -397,18 +397,18 @@ select
     reward_target,
     hodl_address,
     quote_reward,
-    quote_reward_to_reward_target - least(quote_to_reward_target, cow_withheld) as quote_reward_to_reward_target,
-    quote_reward_to_hodl_address
-    - least(quote_to_hodl_address, greatest(cow_withheld - quote_to_reward_target - cow_to_reward_target, 0)) as quote_reward_to_hodl_address,
+    solve_reward,
     native_token_transfer,
-    cow_transfer,
-    cow_transfer_to_reward_target - least(cow_to_reward_target, greatest(cow_withheld - quote_to_reward_target, 0)) as cow_transfer_to_reward_target,
-    cow_transfer_to_hodl_address
-    - least(cow_to_hodl_address, greatest(cow_withheld - quote_to_reward_target - cow_to_reward_target - quote_to_hodl_address, 0)) as cow_transfer_to_hodl_address,
+    quote_reward_to_reward_address - least(quote_to_reward_address, cow_withheld) as quote_reward_to_reward_address,
+    quote_reward_to_hodl_address
+    - least(quote_to_hodl_address, greatest(cow_withheld - quote_to_reward_address - solve_to_reward_address, 0)) as quote_reward_to_hodl_address,
+    solve_reward_to_reward_address - least(solve_to_reward_address, greatest(cow_withheld - quote_to_reward_address, 0)) as solve_reward_to_reward_address,
+    solve_reward_to_hodl_address
+    - least(solve_to_hodl_address, greatest(cow_withheld - quote_to_reward_address - solve_to_reward_address - quote_to_hodl_address, 0)) as solve_reward_to_hodl_address,
+    if(withholds_overdrafts, native_token_transfer - native_withheld) as native_token_transfer_after_withholding,
     overdraft,
     outstanding_overdraft,
     if(withholds_overdrafts, native_withheld) as native_token_withheld,
-    if(withholds_overdrafts, native_token_transfer - native_withheld) as native_token_transfer_after_withholding,
     if(withholds_overdrafts, cow_withheld) as cow_withheld,
     if(withholds_overdrafts and new_overdraft - overdraft_withheld > 1e-12, new_overdraft - overdraft_withheld) as add_overdraft,
     if(withholds_overdrafts and overdraft_withheld - new_overdraft >= 1e-12, overdraft_withheld - new_overdraft) as pay_overdraft,
