@@ -11,6 +11,7 @@
 -- - token_address:             SPL mint (base58); 11111111111111111111111111111111 for native SOL
 -- - slippage_type:             'raw_imbalance' (buffer balance change observable on chain),
 --                              'protocol_fee' (total protocol fee incl. partner fee, as negative)
+--                              'settlement_contract_sell' (correction for fee withdrawal orders)
 -- - slippage_units:            signed imbalance in token units (decimal-adjusted)
 -- - price_unit:                USD price of one unit
 -- - slippage_usd:              USD value of the imbalance (null if no price)
@@ -46,10 +47,37 @@ fees as (
     from "query_9322493(start_time='{{start_time}}',end_time='{{end_time}}')"
 ),
 
+-- In fee withdrawals, the settlement sells tokens straight out of its buffers (the order's
+-- owner is the settlement state account that owns every buffer, and its sell token account
+-- is the buffer). The buffer drop shows up as a negative raw imbalance; it must not count as
+-- negative slippage, so we add the sold amount back (as EVM, query 4059683).
+-- Only trades that pay out to the solver rewards account are corrected for.
+-- The buy side (SOL paid by the solver to the rewards account) never touches a buffer.
+settlement_contract_sells as (
+    select
+        block_time,
+        tx_id,
+        solver_address as solver,
+        sell_token_address as token_address,
+        cast(atoms_sold as int256) as amount, --noqa: PRS, LT02
+        'settlement_contract_sell' as slippage_type,
+        date_trunc('hour', block_time) as hour --noqa: RF04
+    from dune.cowprotocol.fct_solana_trades
+    where
+        block_time >= timestamp '{{start_time}}' and block_time < timestamp '{{end_time}}'
+        -- settlement state account (owner of all buffers) of program Moook87DzJ25dELx3LXJ3dnu5a4ERVFwKo1PWWF4p7Y;
+        -- it is a PDA, so it moves if the program's minor version is bumped
+        and trader = '943UYo6pSao4ogyeWtj8evhPUu1skvDP3ukp5iS5L4Yo'
+        -- solver rewards account (Squads vault)
+        and buy_token_account = 'AwardVwXauUJK8KNdsPij6i5qBoiZjtDPpXfTNkUrGVx'
+),
+
 imbalances_and_fees as (
     select * from raw_token_imbalances
     union all
     select * from fees
+    union all
+    select * from settlement_contract_sells
 ),
 
 prices as (
