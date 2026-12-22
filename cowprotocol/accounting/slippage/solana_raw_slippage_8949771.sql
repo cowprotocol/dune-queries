@@ -59,7 +59,7 @@ settlement_contract_sells as (
         tx_id,
         solver_address as solver,
         sell_token_address as token_address,
-        cast(atoms_sold as int256) as amount,
+        cast(atoms_sold as int256) as amount, --noqa: PRS, LT02
         'settlement_contract_sell' as slippage_type,
         date_trunc('hour', block_time) as hour --noqa: RF04
     from dune.cowprotocol.fct_solana_trades
