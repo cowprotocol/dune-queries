@@ -408,6 +408,7 @@ select
     overdraft,
     outstanding_overdraft,
     if(withholds_overdrafts, native_withheld) as native_token_withheld,
+    if(withholds_overdrafts, native_token_transfer - native_withheld) as native_token_transfer_after_withholding,
     if(withholds_overdrafts, cow_withheld) as cow_withheld,
     if(withholds_overdrafts and new_overdraft - overdraft_withheld > 1e-12, new_overdraft - overdraft_withheld) as add_overdraft,
     if(withholds_overdrafts and overdraft_withheld - new_overdraft >= 1e-12, overdraft_withheld - new_overdraft) as pay_overdraft,
