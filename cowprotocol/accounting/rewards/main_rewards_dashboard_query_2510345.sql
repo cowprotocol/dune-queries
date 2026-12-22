@@ -344,15 +344,15 @@ outstanding_overdrafts as (
         solver,
         current_overdraft_native_token_units as outstanding_overdraft
     from "query_5936281(blockchain='{{blockchain}}',end_time='{{end_time}}')"
-    where '{{withhold_overdrafts}}' = 'true'
+    where '{{withhold_overdrafts}}' = 'true' and cast('{{start_time}}' as timestamp) >= cast('2026-12-15 00:00:00' as timestamp)
 ),
 
 overdraft_inputs as (
     select
         gt.*,
         cr.cow_per_native_token,
-        '{{withhold_overdrafts}}' = 'true' as withholds_overdrafts,
-        if('{{withhold_overdrafts}}' = 'true', coalesce(oo.outstanding_overdraft, 0)) as outstanding_overdraft,
+        ('{{withhold_overdrafts}}' = 'true' and cast('{{start_time}}' as timestamp) >= cast('2026-12-15 00:00:00' as timestamp)) as withholds_overdrafts,
+        if('{{withhold_overdrafts}}' = 'true' and cast('{{start_time}}' as timestamp) >= cast('2026-12-15 00:00:00' as timestamp), coalesce(oo.outstanding_overdraft, 0)) as outstanding_overdraft,
         coalesce(-gt.overdraft, 0) as new_overdraft,
         if(gt.native_token_transfer >= 1e-12, gt.native_token_transfer, 0) as native_to_solver,
         if(gt.quote_reward_to_reward_target >= 1, gt.quote_reward_to_reward_target, 0) as quote_to_reward_target,
