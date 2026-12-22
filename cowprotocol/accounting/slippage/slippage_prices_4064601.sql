@@ -245,6 +245,8 @@ prices as (
             when '{{blockchain}}' = 'ethereum' and token_address = 0xea60cd69f2b9fd6eb067bddbbf86a5bdeffbbc55 and hour = timestamp '2026-12-04 23:00' then 0.00134
             when '{{blockchain}}' = 'ethereum' and token_address = 0xf12cbb0b9a0bcc6fc6782775f513bee049516ac9 and hour >= timestamp '2026-12-08 00:00' and hour <= timestamp '2026-12-15 00:00'then 0.0013 -- noqa:CP02
             when '{{blockchain}}' = 'ethereum' and token_address = 0x42476f744292107e34519f9c357927074ea3f75d and hour >= timestamp '2026-12-08 00:00' and hour <= timestamp '2026-12-15 00:00'then 0.0 -- noqa:CP02
+            when '{{blockchain}}' = 'base' and token_address = 0x04d5ddf5f3a8939889f11e97f8c4bb48317f1938 and hour = timestamp '2026-12-15 21:00' then 0.55
+            when '{{blockchain}}' = 'ethereum' and token_address = 0x42476f744292107e34519f9c357927074ea3f75d and hour >= timestamp '2026-12-15 00:00' and hour < timestamp '2026-12-22 00:00' then 0
             else price_unit
         end as price_unit,
         case
@@ -276,6 +278,8 @@ prices as (
             when '{{blockchain}}' = 'ethereum' and token_address = 0xea60cd69f2b9fd6eb067bddbbf86a5bdeffbbc55 and hour = timestamp '2026-12-04 23:00' then 0.00134 / pow(10, 18)
             when '{{blockchain}}' = 'ethereum' and token_address = 0xf12cbb0b9a0bcc6fc6782775f513bee049516ac9 and hour >= timestamp '2026-12-08 00:00' and hour <= timestamp '2026-12-15 00:00'then 0.0013 / pow(10, 6) -- noqa:CP02
             when '{{blockchain}}' = 'ethereum' and token_address = 0x42476f744292107e34519f9c357927074ea3f75d and hour >= timestamp '2026-12-08 00:00' and hour <= timestamp '2026-12-15 00:00'then 0.0
+            when '{{blockchain}}' = 'base' and token_address = 0x04d5ddf5f3a8939889f11e97f8c4bb48317f1938 and hour = timestamp '2026-12-15 21:00' then 0.55 / pow(10, 18)
+            when '{{blockchain}}' = 'ethereum' and token_address = 0x42476f744292107e34519f9c357927074ea3f75d and hour >= timestamp '2026-12-15 00:00' and hour < timestamp '2026-12-22 00:00' then 0 / pow(10, 18)
             else price_atom
         end as price_atom
     from prices_pre
