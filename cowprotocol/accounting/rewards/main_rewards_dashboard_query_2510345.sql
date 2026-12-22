@@ -248,7 +248,7 @@ final as (
             when reimbursement_eth < 0 and total_cow_reward > 0
                 then reimbursement_cow + total_cow_reward
             else total_cow_reward
-        end as solve_reward,
+        end as cow_transfer,
         case
             when is_overdraft then total_outgoing_eth
         end as overdraft,
@@ -298,128 +298,41 @@ cip94_hodl_safes_mapping as (
     from cip94_hodl_safes_mapping_1 as m1
     full outer join cip94_hodl_safes_mapping_2 as m2
         on m1.solver_address = m2.solver_address
-),
-
-gross_transfers as (
-    select
-        f.name,
-        f.solver_address,
-        f.reward_target,
-        coalesce(m.hodl_safe_address, null) as hodl_address,
-        f.quote_reward,
-        case
-            when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then f.quote_reward
-            else 0.8 * f.quote_reward
-        end as quote_reward_to_reward_address,
-        case
-            when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then null
-            else 0.2 * f.quote_reward
-        end as quote_reward_to_hodl_address,
-        f.native_token_transfer,
-        f.solve_reward,
-        case
-            when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then f.solve_reward
-            else 0.8 * f.solve_reward
-        end as solve_reward_to_reward_address,
-        case
-            when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then null
-            else 0.2 * f.solve_reward
-        end as solve_reward_to_hodl_address,
-        f.overdraft,
-        f.slippage_native_token,
-        f.slippage_per_tx,
-        f.service_fee_enabled,
-        f.reimbursement_native_token,
-        f.reimbursement_cow,
-        f.total_cow_reward,
-        f.performance_reward_cow,
-        f.consistency_reward_cow,
-        f.network_fee_native_token,
-        f.execution_cost_native_token
-    from final as f left join cip94_hodl_safes_mapping as m on f.solver_address = m.solver_address
-),
-
-outstanding_overdrafts as (
-    select
-        solver,
-        current_overdraft_native_token_units as outstanding_overdraft
-    from "query_5936281(blockchain='{{blockchain}}',end_time='{{end_time}}')"
-    where '{{withhold_overdrafts}}' = 'true' and cast('{{start_time}}' as timestamp) >= cast('2026-12-15 00:00:00' as timestamp)
-),
-
-overdraft_inputs as (
-    select
-        gt.*,
-        cr.cow_per_native_token,
-        ('{{withhold_overdrafts}}' = 'true' and cast('{{start_time}}' as timestamp) >= cast('2026-12-15 00:00:00' as timestamp)) as withholds_overdrafts,
-        if('{{withhold_overdrafts}}' = 'true' and cast('{{start_time}}' as timestamp) >= cast('2026-12-15 00:00:00' as timestamp), coalesce(oo.outstanding_overdraft, 0)) as outstanding_overdraft,
-        coalesce(-gt.overdraft, 0) as new_overdraft,
-        if(gt.native_token_transfer >= 1e-12, gt.native_token_transfer, 0) as native_to_solver,
-        if(gt.quote_reward_to_reward_address >= 1, gt.quote_reward_to_reward_address, 0) as quote_to_reward_address,
-        if(gt.solve_reward_to_reward_address >= 1, gt.solve_reward_to_reward_address, 0) as solve_to_reward_address,
-        if(gt.quote_reward_to_hodl_address >= 1, gt.quote_reward_to_hodl_address, 0) as quote_to_hodl_address,
-        if(gt.solve_reward_to_hodl_address >= 1, gt.solve_reward_to_hodl_address, 0) as solve_to_hodl_address
-    from gross_transfers as gt
-    cross join conversion_rate as cr
-    left join outstanding_overdrafts as oo on gt.solver_address = oo.solver
-),
-
-overdraft_coverage as (
-    select
-        *,
-        least(native_to_solver, coalesce(outstanding_overdraft + new_overdraft, 0)) as coverable_native,
-        least(
-            quote_to_reward_address + solve_to_reward_address + quote_to_hodl_address + solve_to_hodl_address,
-            coalesce(greatest(outstanding_overdraft + new_overdraft - native_to_solver, 0) * cow_per_native_token, 0)
-        ) as coverable_cow
-    from overdraft_inputs
-),
-
-overdraft_repayment as (
-    select
-        *,
-        coverable_native + coalesce(coverable_cow / cow_per_native_token, 0) as coverable_overdraft
-    from overdraft_coverage
-),
-
-overdraft_withholding as (
-    select
-        *,
-        if(coverable_overdraft >= 1e-12, coverable_native, 0) as native_withheld,
-        if(coverable_overdraft >= 1e-12, coverable_cow, 0) as cow_withheld,
-        if(coverable_overdraft >= 1e-12, coverable_overdraft, 0) as overdraft_withheld
-    from overdraft_repayment
 )
 
 select
-    name,
-    solver_address,
-    reward_target,
-    hodl_address,
-    quote_reward,
-    solve_reward,
-    native_token_transfer,
-    quote_reward_to_reward_address - least(quote_to_reward_address, cow_withheld) as quote_reward_to_reward_address,
-    quote_reward_to_hodl_address
-    - least(quote_to_hodl_address, greatest(cow_withheld - quote_to_reward_address - solve_to_reward_address, 0)) as quote_reward_to_hodl_address,
-    solve_reward_to_reward_address - least(solve_to_reward_address, greatest(cow_withheld - quote_to_reward_address, 0)) as solve_reward_to_reward_address,
-    solve_reward_to_hodl_address
-    - least(solve_to_hodl_address, greatest(cow_withheld - quote_to_reward_address - solve_to_reward_address - quote_to_hodl_address, 0)) as solve_reward_to_hodl_address,
-    if(withholds_overdrafts, native_token_transfer - native_withheld) as native_token_transfer_after_withholding,
-    overdraft,
-    outstanding_overdraft,
-    if(withholds_overdrafts, native_withheld) as native_token_withheld,
-    if(withholds_overdrafts, cow_withheld) as cow_withheld,
-    if(withholds_overdrafts and new_overdraft - overdraft_withheld > 1e-12, new_overdraft - overdraft_withheld) as add_overdraft,
-    if(withholds_overdrafts and overdraft_withheld - new_overdraft >= 1e-12, overdraft_withheld - new_overdraft) as pay_overdraft,
-    slippage_native_token,
-    slippage_per_tx,
-    service_fee_enabled,
-    reimbursement_native_token,
-    reimbursement_cow,
-    total_cow_reward,
-    performance_reward_cow,
-    consistency_reward_cow,
-    network_fee_native_token,
-    execution_cost_native_token
-from overdraft_withholding
+    f.name,
+    f.solver_address,
+    f.reward_target,
+    coalesce(m.hodl_safe_address, null) as hodl_address,
+    f.quote_reward,
+    case
+        when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then f.quote_reward
+        else 0.8 * f.quote_reward
+    end as quote_reward_to_reward_target,
+    case
+        when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then null
+        else 0.2 * f.quote_reward
+    end as quote_reward_to_hodl_address,
+    f.native_token_transfer,
+    f.cow_transfer,
+    case
+        when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then f.cow_transfer
+        else 0.8 * f.cow_transfer
+    end as cow_transfer_to_reward_target,
+    case
+        when coalesce(m.hodl_safe_address, null) is null or cast('{{start_time}}' as timestamp) < cast('2026-12-08 00:00:00' as timestamp) then null
+        else 0.2 * f.cow_transfer
+    end as cow_transfer_to_hodl_address,
+    f.overdraft,
+    f.slippage_native_token,
+    f.slippage_per_tx,
+    f.service_fee_enabled,
+    f.reimbursement_native_token,
+    f.reimbursement_cow,
+    f.total_cow_reward,
+    f.performance_reward_cow,
+    f.consistency_reward_cow,
+    f.network_fee_native_token,
+    f.execution_cost_native_token
+from final as f left join cip94_hodl_safes_mapping as m on f.solver_address = m.solver_address
