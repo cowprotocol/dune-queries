@@ -57,9 +57,9 @@ settlement_contract_sells as (
     select
         block_time,
         tx_id,
-        solver,
-        sell_token as token_address,
-        executed_sell_amount as amount,
+        solver_address as solver,
+        sell_token_address as token_address,
+        cast(atoms_sold as int256) as amount, --noqa: PRS, LT02
         'settlement_contract_sell' as slippage_type,
         date_trunc('hour', block_time) as hour --noqa: RF04
     from dune.cowprotocol.fct_solana_trades
@@ -67,7 +67,7 @@ settlement_contract_sells as (
         block_time >= timestamp '{{start_time}}' and block_time < timestamp '{{end_time}}'
         -- settlement state account (owner of all buffers) of program Moook87DzJ25dELx3LXJ3dnu5a4ERVFwKo1PWWF4p7Y;
         -- it is a PDA, so it moves if the program's minor version is bumped
-        and owner = '943UYo6pSao4ogyeWtj8evhPUu1skvDP3ukp5iS5L4Yo'
+        and trader = '943UYo6pSao4ogyeWtj8evhPUu1skvDP3ukp5iS5L4Yo'
         -- solver rewards account (Squads vault)
         and buy_token_account = 'AwardVwXauUJK8KNdsPij6i5qBoiZjtDPpXfTNkUrGVx'
 ),
