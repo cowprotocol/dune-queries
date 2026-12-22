@@ -339,26 +339,12 @@ gross_transfers as (
     from final as f left join cip94_hodl_safes_mapping as m on f.solver_address = m.solver_address
 ),
 
-overdraft_update_events as (
-    select
-        bytearray_substring(topic1, 13, 20) as solver,
-        bytearray_to_uint256(bytearray_substring(data, 33, 32)) as new_overdraft,
-        row_number() over (partition by topic1 order by block_number desc, index desc) as rn
-    from {{blockchain}}.logs
-    where
-        contract_address = 0x8fd67ea651329fd142d7cfd8e90406f133f26e8a
-        and topic0 = 0x5e00297b9c4f8fef460c4d7123316eeeb08a64a0930d1d9cae0b61b7f663b254
-        and block_time >= cast('2025-08-01' as timestamp)
-        and block_time < cast('{{end_time}}' as timestamp)
-        and '{{withhold_overdrafts}}' = 'true'
-),
-
 outstanding_overdrafts as (
     select
         solver,
-        cast(new_overdraft as double) / pow(10, 18) as outstanding_overdraft
-    from overdraft_update_events
-    where rn = 1
+        current_overdraft_native_token_units as outstanding_overdraft
+    from "query_5936281(blockchain='{{blockchain}}',end_time='{{end_time}}')"
+    where '{{withhold_overdrafts}}' = 'true'
 ),
 
 overdraft_inputs as (

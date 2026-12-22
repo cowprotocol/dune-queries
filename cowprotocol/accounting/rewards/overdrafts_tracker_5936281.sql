@@ -20,6 +20,8 @@ with overdraft_update_events as (
         topic0 = 0x5e00297b9c4f8fef460c4d7123316eeeb08a64a0930d1d9cae0b61b7f663b254
         and
         block_time >= cast('2025-08-01' as timestamp)
+        and
+        block_time < if('{{end_time}}' = '', now(), cast('{{end_time}}' as timestamp))
 ),
 
 most_recent_updates as (
