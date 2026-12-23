@@ -396,6 +396,7 @@ where
     -- 0xac57de9c1a09fec648e93eb98875b212db0d460b: no Dune price, irrelevant amounts
     or tx_hash = 0xc5feea62662c86aec4d990c8a98f6566c5d0b2c04189e23da3ff3309b28e29ed
     or tx_hash = 0xf40c8a53d813b7bff2eb5f10816e1e41737d3c5606b723c266f068f59cd5f9be
+    or tx_hash = 0xfa90d096aa57fd0b362415749759cae99eb43d16bf011cadf2817062b728430e
 
 -- Base
 union all
