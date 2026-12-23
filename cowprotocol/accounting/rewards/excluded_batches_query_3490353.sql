@@ -491,8 +491,6 @@ where
     or tx_hash = 0xe8cd28088aeafd6ff4781439368a0b7e51106870ba2f889ae0e49d48a1b09281
     -- HBTC 0x84a599f19184d432cb86eb7fdada0276c25d4444: wrong Dune price, irrelevant amounts
     or tx_hash = 0x5f63d4fbbd3a6c6155369a98ce92454037d6a14edbdff229e3619950367bf439
-    or tx_hash = 0x704ed8b0632012fe15b82d381e6e25ca453fb71885be30b72fc4482394fef73c
-    or tx_hash = 0x821bcd1a09edc81d0aa3bb05d30d7f680afd23267db6bdb33627b19d88109a31
     or tx_hash = 0xe082883dc2625712ab7961a1f91ec7dba8c67a142977a8ad2fb18fdbf88dd5bf
 
 -- GNOSIS
