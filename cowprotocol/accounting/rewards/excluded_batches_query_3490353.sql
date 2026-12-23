@@ -392,6 +392,11 @@ where
     -- PORK 0xb9f599ce614Feb2e1BBe58F180F370D05b39344E
     or tx_hash = 0x4a208c821127c31df70fbb60d58e73093313cf3d2af41349794d349ec4d5969c
 
+    -- for the week of December 15 - December 22, 2026
+    -- 0xac57de9c1a09fec648e93eb98875b212db0d460b: no Dune price, irrelevant amounts
+    or tx_hash = 0xc5feea62662c86aec4d990c8a98f6566c5d0b2c04189e23da3ff3309b28e29ed
+    or tx_hash = 0xf40c8a53d813b7bff2eb5f10816e1e41737d3c5606b723c266f068f59cd5f9be
+
 -- Base
 union all
 select distinct tx_hash
@@ -473,6 +478,20 @@ where
     or tx_hash = 0xab59a6e871d601a01c1a1a97db21db97c5c32c8a6523acc34765d9208cd1bd9d
     -- fee withdrawal settlement: unsold buffer tokens counted as solver slippage
     or tx_hash = 0x325668c05ccbcb0260e5480453fb7d48398001c8bcf9a7e22bf258775a16ceac
+
+    -- for the week of December 15 - December 22, 2026
+    -- CREPE 0xeb2b7d5691878627eff20492ca7c9a71228d931d: wrong Dune price, irrelevant amounts
+    or tx_hash = 0x001694955a9f4e23222014ac09839371304d803fc521570ac15ed6beb61a980b
+    -- DOGE 0x4206931337dc273a630d328da6441786bfad668f, INK 0xce22bbcaa12ca5ff3e163d5d32a425723b2d2f4c: wrong Dune price, irrelevant amounts
+    or tx_hash = 0x07edc18bf310a69c71ff0a425875d282d0a8a746c44edaeec8cfb980f6afd34c
+    -- DOGE 0x4206931337dc273a630d328da6441786bfad668f: wrong Dune price, irrelevant amounts
+    or tx_hash = 0x1615760b1836664797b62d6569d97659464528c5fa13ef4843124d8d06fa4eef
+    or tx_hash = 0x88293d33b65f1d906d0cff7dd83e705d5cad59554a394e375987c672b5b4c430
+    or tx_hash = 0xe261712d56e80173785cfe08b49dcf58fcd44eb5794fc2e2312a8c4c6525fede
+    or tx_hash = 0xe8cd28088aeafd6ff4781439368a0b7e51106870ba2f889ae0e49d48a1b09281
+    -- HBTC 0x84a599f19184d432cb86eb7fdada0276c25d4444: wrong Dune price, irrelevant amounts
+    or tx_hash = 0x5f63d4fbbd3a6c6155369a98ce92454037d6a14edbdff229e3619950367bf439
+    or tx_hash = 0xe082883dc2625712ab7961a1f91ec7dba8c67a142977a8ad2fb18fdbf88dd5bf
 
 -- GNOSIS
 union all
