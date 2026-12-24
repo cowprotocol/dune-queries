@@ -25,12 +25,14 @@ join_with_trade_events as (
     from cow_protocol_{{network}}.eth_flow_orders as e
     left outer join gnosis_protocol_v2_{{network}}.GPv2Settlement_evt_Trade --noqa: CP02
         on order_uid = orderUid and evt_block_time > block_time --noqa: CP02
-    left join dune.cowprotocol.dim_app_data as a
-        on e.app_hash = a.app_hash
     where
         block_time > now() - interval '1' day
-        and app_code not in ({{ignored_app_codes}})
-        and a.blockchain = '{{network}}'
+        -- an app data hash means the same document on every network
+        and not exists (
+            select 1
+            from dune.cowprotocol.dim_app_data as a
+            where a.app_hash = e.app_hash and a.app_code in ({{ignored_app_codes}})
+        )
 ),
 
 cancellations as (
