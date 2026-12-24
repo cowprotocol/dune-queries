@@ -26,11 +26,11 @@ join_with_trade_events as (
     left outer join gnosis_protocol_v2_{{network}}.GPv2Settlement_evt_Trade --noqa: CP02
         on order_uid = orderUid and evt_block_time > block_time --noqa: CP02
     left join dune.cowprotocol.dim_app_data as a
-        on e.app_hash = a.app_hash
+        on e.app_hash = a.app_hash and a.blockchain = '{{network}}'
     where
         block_time > now() - interval '1' day
-        and app_code not in ({{ignored_app_codes}})
-        and a.blockchain = '{{network}}'
+        -- keep an order whose app data is not known
+        and (a.app_code is null or a.app_code not in ({{ignored_app_codes}}))
 ),
 
 cancellations as (
