@@ -1,5 +1,7 @@
 -- Main Solana Payouts Query. Currently only working for the prod settlement program.
 -- Solana version of the main payouts query 2510345, without the withholding of overdrafts.
+-- Unlike on EVM chains, performance, consistency and quote rewards are added together into a single reward,
+-- so quote rewards are also counted against negative slippage and overdrafts, and are part of cow_transfer.
 -- Parameters:
 --  {{start_time}} - the start date timestamp for the accounting period (inclusively)
 --  {{end_time}} - the end date timestamp for the accounting period (exclusively)
@@ -62,14 +64,17 @@ quote_rewards as (
     where quote_reward_cow_atoms > 0
 ),
 
+-- quote rewards are in COW, they are added to the other rewards in aggregate_results
 solver_competition_rewards as (
     select
-        coalesce(a.solver, b.solver) as solver,
+        coalesce(a.solver, b.solver, c.solver) as solver,
         coalesce(a.reward_lamports, 0) as performance_reward_lamports,
         coalesce(b.consistency_reward_lamports, 0) as consistency_reward_lamports,
-        coalesce(a.reward_lamports, 0) + coalesce(b.consistency_reward_lamports, 0) as reward_lamports
+        coalesce(a.reward_lamports, 0) + coalesce(b.consistency_reward_lamports, 0) as reward_lamports,
+        coalesce(c.quote_reward, 0) as quote_reward
     from primary_rewards as a
     full outer join consistency_rewards as b on a.solver = b.solver
+    full outer join quote_rewards as c on coalesce(a.solver, b.solver) = c.solver
 ),
 
 -- always exactly one row (null if no price is found, an error if several are), so it can be cross joined
@@ -84,13 +89,15 @@ conversion_rate as (
     ) as cow_per_native_token
 ),
 
+-- primary_reward is the sum of performance, consistency and quote rewards, before service fee
 aggregate_results as (
     select
         scr.solver,
-        scr.reward_lamports / pow(10, 9) as primary_reward_sol,
-        scr.reward_lamports / pow(10, 9) * cr.cow_per_native_token as primary_reward_cow,
+        scr.reward_lamports / pow(10, 9) + coalesce(scr.quote_reward / cr.cow_per_native_token, 0) as primary_reward_sol,
+        scr.reward_lamports / pow(10, 9) * cr.cow_per_native_token + scr.quote_reward as primary_reward_cow,
         scr.performance_reward_lamports / pow(10, 9) * cr.cow_per_native_token as performance_reward_cow,
-        scr.consistency_reward_lamports / pow(10, 9) * cr.cow_per_native_token as consistency_reward_cow
+        scr.consistency_reward_lamports / pow(10, 9) * cr.cow_per_native_token as consistency_reward_cow,
+        scr.quote_reward as quote_reward_cow
     from solver_competition_rewards as scr
     cross join conversion_rate as cr
 ),
@@ -107,12 +114,12 @@ solvers as (
 
 combined_data as (
     select
-        coalesce(ar.solver, ss.solver, qr.solver) as solver,
+        coalesce(ar.solver, ss.solver) as solver,
         coalesce(ar.primary_reward_sol, 0) as primary_reward_sol,
         coalesce(ar.primary_reward_cow, 0) as primary_reward_cow,
         coalesce(ar.performance_reward_cow, 0) as performance_reward_cow,
         coalesce(ar.consistency_reward_cow, 0) as consistency_reward_cow,
-        coalesce(qr.quote_reward, 0) as quote_reward,
+        coalesce(ar.quote_reward_cow, 0) as quote_reward_cow,
         coalesce(ss.slippage, 0) as slippage_sol,
         -- query 9256640 has no solver filter, so the link shows the transactions of all solvers
         '<a href="https://dune.com/queries/9256640?start_time={{start_time}}&end_time={{end_time}}&min_absolute_slippage_tolerance=0&relative_slippage_tolerance=0&significant_slippage_value=0" target="_blank">link</a>' as slippage_per_tx,
@@ -120,10 +127,8 @@ combined_data as (
     from aggregate_results as ar
     full outer join solver_slippage as ss
         on ar.solver = ss.solver
-    full outer join quote_rewards as qr
-        on coalesce(ar.solver, ss.solver) = qr.solver
     left join solvers as s
-        on coalesce(ar.solver, ss.solver, qr.solver) = s.address
+        on coalesce(ar.solver, ss.solver) = s.address
 ),
 
 -- CIP-94: from December 8, 2026 on, all solvers vouched for by the CoW DAO bonding pool pay a 10% service fee.
@@ -153,7 +158,7 @@ combined_data_after_service_fee as (
         end as primary_reward_cow,
         cd.performance_reward_cow,
         cd.consistency_reward_cow,
-        coalesce(sff.service_fee_factor, 1) * cd.quote_reward as quote_reward,
+        cd.quote_reward_cow,
         cd.slippage_sol,
         cd.slippage_per_tx,
         cd.name,
@@ -182,7 +187,6 @@ final as (
         epd.solver as solver_address,
         nr.cow_reward_target,
         nr.solana_reward_target,
-        epd.quote_reward,
         case
             when is_overdraft then null
             when reimbursement_sol > 0 and total_cow_reward < 0
@@ -209,7 +213,8 @@ final as (
         reimbursement_cow,
         total_cow_reward,
         performance_reward_cow,
-        consistency_reward_cow
+        consistency_reward_cow,
+        quote_reward_cow
     from extended_payout_data as epd
     left join named_results as nr on epd.solver = nr.solver
 ),
@@ -226,7 +231,8 @@ cip94_hodl_safes_mapping_1 as (
     having count(distinct hs.hodl_safe_address) = 1
 ),
 
--- COW is paid to cow_reward_target, so this is the address to match
+-- COW is paid to cow_reward_target, so in case a match with name is not found,
+-- then this is the address to match (as fallback)
 cip94_hodl_safes_mapping_2 as (
     select
         f.solver_address,
@@ -255,15 +261,12 @@ select
     f.cow_reward_target,
     f.solana_reward_target,
     m.hodl_safe_address as hodl_address,
-    f.quote_reward,
-    case
-        when m.hodl_safe_address is null then f.quote_reward
-        else 0.8 * f.quote_reward
-    end as quote_reward_to_reward_target,
-    case
-        when m.hodl_safe_address is not null then 0.2 * f.quote_reward
-    end as quote_reward_to_hodl_address,
+    -- rewards before service fee and slippage, for information only
+    f.quote_reward_cow,
+    f.performance_reward_cow + f.consistency_reward_cow as solve_reward_cow,
     f.native_token_transfer,
+    -- quote and solve rewards added together: total_cow_reward is after service fee, cow_transfer also after slippage
+    f.total_cow_reward,
     f.cow_transfer,
     case
         when m.hodl_safe_address is null then f.cow_transfer
@@ -278,7 +281,6 @@ select
     f.service_fee_enabled,
     f.reimbursement_native_token,
     f.reimbursement_cow,
-    f.total_cow_reward,
     f.performance_reward_cow,
     f.consistency_reward_cow
 from final as f
