@@ -398,6 +398,19 @@ where
     or tx_hash = 0xf40c8a53d813b7bff2eb5f10816e1e41737d3c5606b723c266f068f59cd5f9be
     or tx_hash = 0xfa90d096aa57fd0b362415749759cae99eb43d16bf011cadf2817062b728430e
 
+    -- for the week of December 22 - December 29, 2026
+    -- 0x27c70cd1946795b66be9d954418546998b546634: no Dune price, irrelevant amounts
+    or tx_hash = 0x04e69edaa8ea9f0b9a14ec1f9b7e54a36eae3e562a9c2f10ba9f8e90d72083cf
+    -- 0xc6bdb96e29c38dc43f014eed44de4106a6a8eb5f: no Dune price, irrelevant amounts
+    or tx_hash = 0xa89a18c021d31f54bc055bd4cc5506139ece23d3c960c842fdd955574d116e8a
+    -- 0x06450dee7fd2fb8e39061434babcfc05599a6fb8: no Dune price, irrelevant amounts
+    or tx_hash = 0xd669d3f544480f9d0b7dd5dcfd9924e751398626924004a5f664f8c833e68d7a
+    or tx_hash = 0x60eeba51b3fbde6f19c9b8d6dd74b1c684d48a7d7734d62203dcb05ee10b2325
+    -- 0x3ffeea07a27fab7ad1df5297fa75e77a43cb5790: no Dune price, irrelevant amounts
+    or tx_hash = 0xecd711e19c8e8f728384cbce4ad9538a8c30780434c7396a5b029cd6540ba9d9
+    -- 0xca530408c3e552b020a2300debc7bd18820fb42f: no Dune price, irrelevant amounts
+    or tx_hash = 0x94a45879f3e3375798c9398d89b37a72697690056844ffc6f15ee41e0f3acb6f
+
 -- Base
 union all
 select distinct tx_hash
