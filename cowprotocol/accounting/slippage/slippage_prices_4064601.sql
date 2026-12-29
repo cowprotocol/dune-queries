@@ -251,6 +251,7 @@ prices as (
             when '{{blockchain}}' = 'bnb' and token_address = 0x84a599f19184d432cb86eb7fdada0276c25d4444 and hour >= timestamp '2026-12-22 00:00' and hour < timestamp '2026-12-29 00:00' then 0
             when '{{blockchain}}' = 'bnb' and token_address = 0x20b5cfe47932d6be73ee7849933e980327ed11f7 and hour >= timestamp '2026-12-22 00:00' and hour < timestamp '2026-12-29 00:00' then 0.00000000000038
             when '{{blockchain}}' = 'bnb' and token_address = 0x4206931337dc273a630d328da6441786bfad668f and hour >= timestamp '2026-12-22 00:00' and hour < timestamp '2026-12-29 00:00' then 0
+            when '{{blockchain}}' = 'ethereum' and token_address = 0x2ef52ed7de8c5ce03a4ef0efbe9b7450f2d7edc9 and hour >= timestamp '2026-12-22 00:00' and hour < timestamp '2026-12-29 00:00' then 0.00000105
             else price_unit
         end as price_unit,
         case
@@ -288,6 +289,7 @@ prices as (
             when '{{blockchain}}' = 'bnb' and token_address = 0x84a599f19184d432cb86eb7fdada0276c25d4444 and hour >= timestamp '2026-12-22 00:00' and hour < timestamp '2026-12-29 00:00' then 0 / pow(10, 18)
             when '{{blockchain}}' = 'bnb' and token_address = 0x20b5cfe47932d6be73ee7849933e980327ed11f7 and hour >= timestamp '2026-12-22 00:00' and hour < timestamp '2026-12-29 00:00' then 0.00000000000038 / pow(10, 2)
             when '{{blockchain}}' = 'bnb' and token_address = 0x4206931337dc273a630d328da6441786bfad668f and hour >= timestamp '2026-12-22 00:00' and hour < timestamp '2026-12-29 00:00' then 0 / pow(10, 8)
+            when '{{blockchain}}' = 'ethereum' and token_address = 0x2ef52ed7de8c5ce03a4ef0efbe9b7450f2d7edc9 and hour >= timestamp '2026-12-22 00:00' and hour < timestamp '2026-12-29 00:00' then 0.00000105 / pow(10, 6)
             else price_atom
         end as price_atom
     from prices_pre
