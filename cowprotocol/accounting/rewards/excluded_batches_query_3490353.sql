@@ -494,6 +494,12 @@ where
     or tx_hash = 0x5f63d4fbbd3a6c6155369a98ce92454037d6a14edbdff229e3619950367bf439
     or tx_hash = 0xe082883dc2625712ab7961a1f91ec7dba8c67a142977a8ad2fb18fdbf88dd5bf
 
+    -- for the week of December 22-29, 2026
+    -- extremely shallow pool: https://bscscan.com/address/0x29874feE7b84cE942bD6E06074e11C0dd615F6e0#asset-tokens
+    or tx_hash = 0x76414e7ce2111e97858537493214f77fce7402ad0745c66444d64b8734ff0f27
+    -- extremely shallow pool: https://bscscan.com/address/0x0d5209Ac05f6A72b53cBD48D0a67e722234662d8#asset-tokens
+    or tx_hash = 0x4952f814d0e7b9374ab684696dab3cd4d3cf112fbd4e3c50b9aa0cf6b5e34fae
+
 -- GNOSIS
 union all
 select distinct tx_hash
