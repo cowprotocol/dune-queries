@@ -7,6 +7,10 @@
 -- - from new_logic_start on (new logic): the average of the price feed over the window
 --   [minute - 30 minutes, minute + 30 minutes] centered at that minute
 --
+-- From implied_logic_start on, the price is checked against a price implied by CoW Protocol trades
+-- against trusted tokens (see implied_prices_hour): if the two differ by more than a factor of
+-- max_price_ratio, or if there is no price, the implied price is used.
+--
 -- Parameters:
 --  {{start_time}} - the timestamp for which the analysis should start (inclusively)
 --  {{end_time}} - the timestamp for which the analysis should end (exclusively)
@@ -26,6 +30,18 @@ with
 new_logic_start as (
     select
         timestamp '2026-12-08 00:00' as start_time
+),
+
+-- Start of the check of prices against prices implied by trades against trusted tokens.
+-- Before this time, prices are computed as before (Dune price, otherwise intrinsic price).
+-- - max_price_ratio: the implied price is used if it differs from the price by more than this factor
+-- - min_hour_usd: the implied price of an hour is only used if at least this USD value was traded
+--   against trusted tokens in that hour, so that dust trades do not set a price
+implied_logic_start as (
+    select
+        timestamp '2026-12-29 00:00' as start_time,
+        2 as max_price_ratio,
+        10 as min_hour_usd
 ),
 
 -- Fetch a list of token addresses and times we need prices for. We use hourly prices only.
@@ -171,11 +187,151 @@ intrinsic_prices as (
     group by 1, 2, 3
 ),
 
--- The final price is the Dune price if it exists and the intrinsic price otherwise. If both prices
--- are not available, the price is null.
+wrapped_native_token as (
+    select
+        case '{{blockchain}}'
+            when 'ethereum' then 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2 -- WETH
+            when 'gnosis' then 0xe91d153e0b41518a2ce8dd3d7944fa863463a97d -- WXDAI
+            when 'arbitrum' then 0x82af49447d8a07e3bd95bd0d56f35241523fbab1 -- WETH
+            when 'base' then 0x4200000000000000000000000000000000000006 -- WETH
+            when 'avalanche_c' then 0xb31f66aa3c1e785363f0875a1b74e27b85fd66c7 -- WAVAX
+            when 'polygon' then 0x0d500b1d8e8ef31e21c99d1db9a6444d3adf1270 -- WPOL
+            when 'lens' then 0x6bdc36e20d267ff0dd6097799f82e78907105e2f -- WGHO
+            when 'bnb' then 0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c -- WBNB
+            when 'linea' then 0xe5d7c2a44ffddf6b295a15c148167daaaf5cf34f -- WETH
+            when 'plasma' then 0x6100e367285b01f48d07953803a2d8dca5d19873 -- WXPL
+            when 'ink' then 0x4200000000000000000000000000000000000006 -- WETH
+            when 'robinhood' then 0x0bd7d308f8e1639fab988df18a8011f41eacad73 -- WETH
+        end as native_token_address
+),
+
+-- Tokens with a reliable Dune price: the wrapped native token and large stablecoins.
+-- A trade against one of these tokens implies a price for the other token of the trade.
+trusted_tokens as (
+    select token_address
+    from (
+        values
+        ('ethereum', 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2), -- WETH
+        ('ethereum', 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48), -- USDC
+        ('ethereum', 0xdac17f958d2ee523a2206206994597c13d831ec7), -- USDT
+        ('ethereum', 0x6b175474e89094c44da98b954eedeac495271d0f), -- DAI
+        ('gnosis', 0xe91d153e0b41518a2ce8dd3d7944fa863463a97d), -- WXDAI
+        ('gnosis', 0xddafbb505ad214d7b80b1f830fccc89b60fb7a83), -- USDC
+        ('gnosis', 0x2a22f9c3b484c3629090feed35f17ff8f88f76f0), -- USDC.e
+        ('gnosis', 0x6a023ccd1ff6f2045c3309768ead9e68f978f6e1), -- WETH
+        ('arbitrum', 0x82af49447d8a07e3bd95bd0d56f35241523fbab1), -- WETH
+        ('arbitrum', 0xaf88d065e77c8cc2239327c5edb3a432268e5831), -- USDC
+        ('arbitrum', 0xfd086bbcd5c8de4d9f8b7a6e2c1b9a4b3f0d9cb9), -- USDT
+        ('base', 0x4200000000000000000000000000000000000006), -- WETH
+        ('base', 0x833589fcd6edb6e08f4c7c32d4f71b54bda02913), -- USDC
+        ('avalanche_c', 0xb31f66aa3c1e785363f0875a1b74e27b85fd66c7), -- WAVAX
+        ('polygon', 0x0d500b1d8e8ef31e21c99d1db9a6444d3adf1270), -- WPOL
+        ('polygon', 0x3c499c542cef5e3811e1192ce70d8cc03d5c3359), -- USDC
+        ('polygon', 0xc2132d05d31c914a87c6611c10748aeb04b58e8f), -- USDT
+        ('lens', 0x6bdc36e20d267ff0dd6097799f82e78907105e2f), -- WGHO
+        ('bnb', 0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c), -- WBNB
+        ('bnb', 0x55d398326f99059ff775485246999027b3197955), -- USDT
+        ('bnb', 0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d), -- USDC
+        ('linea', 0xe5d7c2a44ffddf6b295a15c148167daaaf5cf34f), -- WETH
+        ('plasma', 0x6100e367285b01f48d07953803a2d8dca5d19873), -- WXPL
+        ('ink', 0x4200000000000000000000000000000000000006), -- WETH
+        ('robinhood', 0x0bd7d308f8e1639fab988df18a8011f41eacad73) -- WETH
+    ) as t (blockchain, token_address)
+    where blockchain = '{{blockchain}}'
+),
+
+-- Per-minute Dune prices of the trusted tokens.
+trusted_prices as (
+    select
+        contract_address as token_address,
+        minute,
+        price / pow(10, decimals) as price_atom
+    from prices.usd
+    where
+        blockchain = '{{blockchain}}'
+        and contract_address in (select token_address from trusted_tokens)
+        and minute >= cast('{{start_time}}' as timestamp) and minute < cast('{{end_time}}' as timestamp)
+),
+
+-- One row for each side of a CoW Protocol trade where the other side is a trusted token. The value
+-- of the trade is the amount of the trusted token times its Dune price. In contrast to the
+-- intrinsic price, the Dune price of the token itself is never used.
+-- Sales by the settlement contract (fee withdrawals) are not used. A trade which buys the native
+-- token is valued with the price of the wrapped native token.
+implied_trades as (
+    select
+        t.block_time,
+        t.buy_token_address as token_address,
+        cast(t.atoms_bought as double) as atoms,
+        t.units_bought as units,
+        cast(t.atoms_sold as double) * tp.price_atom as usd_value
+    from cow_protocol_{{blockchain}}.trades as t
+    inner join trusted_prices as tp
+        on
+        t.sell_token_address = tp.token_address
+        and date_trunc('minute', t.block_time) = tp.minute
+    where
+        t.block_time >= cast('{{start_time}}' as timestamp)
+        and t.block_time < cast('{{end_time}}' as timestamp)
+        and t.buy_token_address != 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+        and t.trader != 0x9008d19f58aabd9ed0d60971565aa8510560ab41
+        and t.atoms_bought > 0
+    union all
+    select
+        t.block_time,
+        t.sell_token_address as token_address,
+        cast(t.atoms_sold as double) as atoms,
+        t.units_sold as units,
+        cast(t.atoms_bought as double) * tp.price_atom as usd_value
+    from cow_protocol_{{blockchain}}.trades as t
+    cross join wrapped_native_token as wnt
+    inner join trusted_prices as tp
+        on
+        tp.token_address = if(
+            t.buy_token_address = 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee,
+            wnt.native_token_address,
+            t.buy_token_address
+        )
+        and date_trunc('minute', t.block_time) = tp.minute
+    where
+        t.block_time >= cast('{{start_time}}' as timestamp)
+        and t.block_time < cast('{{end_time}}' as timestamp)
+        and t.trader != 0x9008d19f58aabd9ed0d60971565aa8510560ab41
+        and t.atoms_sold > 0
+),
+
+-- Implied price of a token for an hour: the value of all trades of the token against trusted tokens
+-- in that hour divided by the traded amount, i.e. the volume-weighted average price.
+implied_prices_hour as (
+    select
+        date_trunc('hour', block_time) as hour, --noqa: RF04
+        token_address,
+        max(if(units > 0, round(log(10, atoms / units)))) as decimals,
+        sum(usd_value) / sum(atoms) as price_atom,
+        sum(usd_value) as usd_value
+    from implied_trades
+    group by 1, 2
+),
+
+-- Same as implied_prices_hour, but over the whole period. Used for hours in which less than
+-- min_hour_usd of the token was traded against trusted tokens.
+implied_prices_period as (
+    select
+        token_address,
+        max(if(units > 0, round(log(10, atoms / units)))) as decimals,
+        sum(usd_value) / sum(atoms) as price_atom
+    from implied_trades
+    group by 1
+),
+
+-- All candidate prices for each minute and token.
+-- The price is the Dune price if it exists and the intrinsic price otherwise. If both prices are
+-- not available, the price is null.
 -- The Dune price is the hourly one (old logic) before new_logic_start and the windowed one (new
 -- logic) after, so at most one of precise_old and precise_new is joined for each row.
-prices_pre as (
+-- The implied price is the one of the hour if at least min_hour_usd was traded in that hour and the
+-- one of the period otherwise. It is only joined from implied_logic_start on.
+prices_candidates as (
     select
         tt.minute,
         tt.hour,
@@ -183,7 +339,9 @@ prices_pre as (
         coalesce(
             precise_old.decimals,
             precise_new.decimals,
-            intrinsic.decimals
+            intrinsic.decimals,
+            implied_hour.decimals,
+            implied_period.decimals
         ) as decimals,
         coalesce(
             precise_old.price_unit,
@@ -194,7 +352,8 @@ prices_pre as (
             precise_old.price_atom,
             precise_new.price_atom,
             intrinsic.price_atom
-        ) as price_atom
+        ) as price_atom,
+        coalesce(implied_hour.price_atom, implied_period.price_atom) as implied_price_atom
     from token_minutes as tt
     left join precise_prices_old as precise_old
         on
@@ -209,6 +368,41 @@ prices_pre as (
         on
         tt.hour = intrinsic.hour
         and tt.token_address = intrinsic.token_address
+    left join implied_prices_hour as implied_hour
+        on
+        tt.hour = implied_hour.hour
+        and tt.token_address = implied_hour.token_address
+        and tt.minute >= (select start_time from implied_logic_start)
+        and implied_hour.usd_value >= (select min_hour_usd from implied_logic_start)
+    left join implied_prices_period as implied_period
+        on
+        tt.token_address = implied_period.token_address
+        and tt.minute >= (select start_time from implied_logic_start)
+),
+
+-- If there is no price, or if the price differs from the implied price by more than a factor of
+-- max_price_ratio, the implied price is used instead. If there is no implied price either, the
+-- price is null. Before implied_logic_start there are no implied prices, so nothing changes.
+prices_pre as (
+    select
+        minute,
+        hour,
+        token_address,
+        decimals,
+        if(use_implied, implied_price_atom * pow(10, decimals), price_unit) as price_unit,
+        if(use_implied, implied_price_atom, price_atom) as price_atom
+    from (
+        select
+            *,
+            implied_price_atom is not null
+            and (
+                price_atom is null
+                or price_atom <= 0
+                or implied_price_atom > price_atom * (select max_price_ratio from implied_logic_start)
+                or implied_price_atom * (select max_price_ratio from implied_logic_start) < price_atom
+            ) as use_implied
+        from prices_candidates
+    )
 ),
 
 prices as (
@@ -293,24 +487,6 @@ prices as (
             else price_atom
         end as price_atom
     from prices_pre
-),
-
-wrapped_native_token as (
-    select
-        case '{{blockchain}}'
-            when 'ethereum' then 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2 -- WETH
-            when 'gnosis' then 0xe91d153e0b41518a2ce8dd3d7944fa863463a97d -- WXDAI
-            when 'arbitrum' then 0x82af49447d8a07e3bd95bd0d56f35241523fbab1 -- WETH
-            when 'base' then 0x4200000000000000000000000000000000000006 -- WETH
-            when 'avalanche_c' then 0xb31f66aa3c1e785363f0875a1b74e27b85fd66c7 -- WAVAX
-            when 'polygon' then 0x0d500b1d8e8ef31e21c99d1db9a6444d3adf1270 -- WPOL
-            when 'lens' then 0x6bdc36e20d267ff0dd6097799f82e78907105e2f -- WGHO
-            when 'bnb' then 0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c -- WBNB
-            when 'linea' then 0xe5d7c2a44ffddf6b295a15c148167daaaf5cf34f -- WETH
-            when 'plasma' then 0x6100e367285b01f48d07953803a2d8dca5d19873 -- WXPL
-            when 'ink' then 0x4200000000000000000000000000000000000006 -- WETH
-            when 'robinhood' then 0x0bd7d308f8e1639fab988df18a8011f41eacad73 -- WETH
-        end as native_token_address
 ),
 
 -- The price of the native token is reconstructed from it chain-dependent wrapped version.
